@@ -1,4 +1,4 @@
-import { useState, useId, useEffect } from 'react'
+import { useState, useId } from 'react'
 import ComboBox from '@/components/ui/ComboBox'
 import { Plus, Trash2, ArrowRight, CheckCircle, AlertTriangle } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -7,6 +7,7 @@ import { bodegasApi, productosApi, transferenciasApi, existenciasApi } from '@/a
 import Button from '@/components/ui/Button'
 import { formatNumber, getAxiosError, todayISO } from '@/lib/utils'
 import type { Producto } from '@/types'
+import { useAlCambiar } from '@/lib/useAlCambiar'
 
 // ── Stock por bodega para un producto ────────────────────────────────────────
 function StockBodegaInfo({ productoId, empresaId, bodegaOrigenId, cantidad }: {
@@ -89,10 +90,10 @@ export default function TrasladosPage() {
     queryFn:  () => bodegasApi.list({ empresa_id: empresaId, per_page: 100 }).then(r => r.data.data),
     enabled:  empresaId > 0,
   })
-  useEffect(() => {
-    const pred = bodegas?.find(b => b.predeterminada)
+  useAlCambiar(bodegas, lista => {
+    const pred = lista?.find(b => b.predeterminada)
     if (pred) setBodegaOrigenId(id => id || String(pred.id))
-  }, [bodegas])
+  })
 
   const { data: productos } = useQuery({
     queryKey: ['productos-all', empresaId],

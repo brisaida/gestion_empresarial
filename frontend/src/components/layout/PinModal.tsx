@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { KeyRound } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import Button from '@/components/ui/Button'
 import { authApi } from '@/api/auth'
 import { useAuth } from '@/stores/authStore'
 import { getAxiosError } from '@/lib/utils'
+import { useAlCambiar } from '@/lib/useAlCambiar'
 
 const pinCls = "w-full rounded-lg border border-gray-200 px-3 py-2.5 text-center text-lg tracking-[0.4em] font-bold text-[var(--cs)] focus:outline-none focus:ring-2 focus:ring-[var(--cp)]/30 focus:border-[var(--cp)]"
 const labelCls = "block text-xs font-semibold text-[#5F6B7A] uppercase tracking-wide mb-1.5"
@@ -21,9 +22,9 @@ export default function PinModal({ open, onClose }: { open: boolean; onClose: ()
   const [ok, setOk]             = useState(false)
   const [loading, setLoading]   = useState(false)
 
-  useEffect(() => {
-    if (open) { setPassword(''); setPin(''); setConfirm(''); setError(''); setOk(false) }
-  }, [open])
+  useAlCambiar(open, abierto => {
+    if (abierto) { setPassword(''); setPin(''); setConfirm(''); setError(''); setOk(false) }
+  })
 
   const soloDigitos = (v: string) => v.replace(/\D/g, '').slice(0, 6)
 

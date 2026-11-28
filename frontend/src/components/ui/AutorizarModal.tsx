@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { ShieldCheck } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import Button from '@/components/ui/Button'
 import { getAxiosError } from '@/lib/utils'
+import { useAlCambiar } from '@/lib/useAlCambiar'
 
 interface Props {
   open: boolean
@@ -21,7 +22,7 @@ export default function AutorizarModal({ open, onClose, documento, onAutorizar }
   const [error, setError]     = useState('')
   const [loading, setLoading] = useState(false)
 
-  useEffect(() => { if (open) { setPin(''); setError('') } }, [open])
+  useAlCambiar(open, abierto => { if (abierto) { setPin(''); setError('') } })
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()

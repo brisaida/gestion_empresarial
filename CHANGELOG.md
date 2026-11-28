@@ -8,6 +8,9 @@ Cada versión se publica en producción al subirla a `main` (Railway despliega s
 - **Cambiar contraseña**: cada usuario puede cambiar la suya desde su menú (arriba a la derecha, o abajo en el panel de administración). Al cambiarla se cierran sus sesiones en otros equipos.
 - **Empresas desactivadas bloqueadas por completo**: sus usuarios ya no pueden usarla aunque tuvieran la sesión abierta, y si no tienen otra empresa activa no pueden iniciar sesión.
 - Al desactivar un usuario o cambiarle la contraseña desde el panel, se cierran sus sesiones abiertas.
+- Las búsquedas (productos, clientes, proveedores, ventas, compras, devoluciones, usuarios, empresas) funcionan igual sin importar mayúsculas y ahora están cubiertas por pruebas automáticas.
+- Nueva venta: los campos de Descuento y Envío ya no pierden el cursor mientras se escribe.
+- Editar una requisición: si la pantalla se refresca sola, ya no se pierden los cambios que estabas haciendo.
 - Los roles de ejemplo **Vendedor** (dashboard, ventas, cotizaciones) y **Bodeguero** (inventario, traslados) ya no tienen acceso total.
 
 ## Publicado el 27 nov (noche)

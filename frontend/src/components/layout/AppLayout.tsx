@@ -8,6 +8,7 @@ import { useIdleLogout } from '@/hooks/useIdleLogout'
 import { empresaApi } from '@/api/recursos'
 import { authApi } from '@/api/auth'
 import { Clock, Building2 } from 'lucide-react'
+import { useAlCambiar } from '@/lib/useAlCambiar'
 
 function useIsMobile() {
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768)
@@ -23,9 +24,9 @@ function useIsMobile() {
 /** Cuenta regresiva de 60 → 0 segundos para el modal de inactividad */
 function useCountdown(active: boolean) {
   const [seconds, setSeconds] = useState(60)
+  useAlCambiar(active, () => setSeconds(60))
   useEffect(() => {
-    if (!active) { setSeconds(60); return }
-    setSeconds(60)
+    if (!active) return
     const id = setInterval(() => setSeconds(s => Math.max(0, s - 1)), 1000)
     return () => clearInterval(id)
   }, [active])
@@ -61,7 +62,7 @@ export default function AppLayout() {
   const navigate  = useNavigate()
   const countdown = useCountdown(showWarn)
 
-  useEffect(() => { setMobileOpen(false) }, [location.pathname])
+  useAlCambiar(location.pathname, () => setMobileOpen(false))
 
   const handleLogout = useCallback(() => {
     setShowWarn(false)

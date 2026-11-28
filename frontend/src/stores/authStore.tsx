@@ -20,7 +20,7 @@ function getInitialState(): AuthState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) return JSON.parse(raw)
-  } catch {}
+  } catch { /* estado guardado dañado: se empieza sin sesión */ }
   return { token: null, usuario: null, empresas: [], empresaActiva: null }
 }
 
@@ -100,6 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext value={{ state, login, setEmpresa, setEmpresas, salirEmpresa, setUsuario, logout }}>{children}</AuthContext>
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- el hook vive junto a su provider
 export function useAuth() {
   const ctx = useContext(AuthContext)
   if (!ctx) throw new Error('useAuth debe usarse dentro de <AuthProvider>')

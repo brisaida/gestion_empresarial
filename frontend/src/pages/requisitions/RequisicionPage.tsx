@@ -13,6 +13,7 @@ import type { Requisicion, Producto, MetodoPagoCompra } from '@/types'
 import TarjetaSelect from '@/components/tarjetas/TarjetaSelect'
 import { METODO_COMPRA_LABEL } from '@/lib/metodosPago'
 import { printRequisicion } from '@/lib/printRequisicion'
+import { useAlCambiar } from '@/lib/useAlCambiar'
 
 // producto = null → artículo libre (código y descripción escritos a mano)
 // precio = como lo escribe el usuario (con o sin ISV según el switch); tasa = ISV del producto
@@ -77,7 +78,8 @@ export default function RequisicionPage() {
     queryFn:  () => requisicionesApi.get(editId!).then(r => r.data.data),
     enabled:  !!editId,
   })
-  useEffect(() => {
+  // Se carga una sola vez por requisición (si se vuelve a pedir del servidor no se pierden los cambios en curso)
+  useAlCambiar(editando?.id, () => {
     if (!editando) return
     setProveedorId(editando.proveedor_id ? String(editando.proveedor_id) : '')
     setFecha(editando.fecha_requisicion)
@@ -96,7 +98,7 @@ export default function RequisicionPage() {
       precio: d.precio_unitario,
       tasa: d.tasa_isv,
     })))
-  }, [editando])
+  })
 
   const numero = editId ? (editando?.numero_requisicion ?? '') : (numData ?? '')
 

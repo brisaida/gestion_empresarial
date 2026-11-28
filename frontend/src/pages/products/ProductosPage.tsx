@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Pencil, Trash2, AlertTriangle, ImagePlus, X, Upload, Download, CheckCircle2, AlertCircle, Tag } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -13,6 +13,7 @@ import Modal from '@/components/ui/Modal'
 import SearchBar from '@/components/ui/SearchBar'
 import { formatCurrency, formatNumber, imgUrl } from '@/lib/utils'
 import type { Producto } from '@/types'
+import { useAlCambiar } from '@/lib/useAlCambiar'
 
 export default function ProductosPage() {
   const { state } = useAuth()
@@ -48,7 +49,7 @@ export default function ProductosPage() {
   const importRef = useRef<HTMLInputElement>(null)
 
   // Limpiar selección al cambiar de página
-  useEffect(() => { setSelectedIds(new Set()) }, [crud.meta.current_page])
+  useAlCambiar(crud.meta.current_page, () => setSelectedIds(new Set()))
 
   const eliminar = useMutation({
     mutationFn: ({ id, descartar }: { id: number; descartar: boolean }) => productosApi.eliminar(id, descartar),
@@ -88,7 +89,7 @@ export default function ProductosPage() {
     setSelectedIds(checked ? new Set(crud.data.map(p => p.id)) : new Set())
 
   const toggleOne = (id: number, checked: boolean) =>
-    setSelectedIds(prev => { const s = new Set(prev); checked ? s.add(id) : s.delete(id); return s })
+    setSelectedIds(prev => { const s = new Set(prev); if (checked) s.add(id); else s.delete(id); return s })
 
   const columns: Column<Producto>[] = [
     {

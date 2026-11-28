@@ -23,7 +23,7 @@ export default function Navbar({ collapsed, onToggle }: Props) {
   const esSuperAdmin = state.usuario?.es_super_admin ?? false
 
   const handleLogout = async () => {
-    try { await authApi.logout() } catch {}
+    try { await authApi.logout() } catch { /* el token puede haber vencido */ }
     logout()
   }
 

@@ -10,6 +10,7 @@ import CantidadInput from '@/components/ui/CantidadInput'
 import { formatCurrency, getAxiosError, todayISO, imgUrl } from '@/lib/utils'
 import type { Cotizacion, Producto } from '@/types'
 import { printCotizacion } from '@/lib/printCotizacion'
+import { useAlCambiar } from '@/lib/useAlCambiar'
 
 // producto = null → artículo libre (no está en el catálogo, no mueve inventario)
 interface LineaCot {
@@ -57,7 +58,7 @@ export default function CotizacionesPage() {
     queryFn:  () => cotizacionesApi.siguienteNumero(empresaId).then(r => r.data.data.numero_cotizacion),
     enabled:  empresaId > 0,
   })
-  useEffect(() => { if (numData) setNCot(numData) }, [numData])
+  useAlCambiar(numData, n => { if (n) setNCot(n) })
 
   const crear = useMutation({
     mutationFn: (payload: unknown) => cotizacionesApi.create(payload),

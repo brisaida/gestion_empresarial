@@ -15,6 +15,7 @@ import { useToast } from '@/components/ui/Toast'
 import { formatCurrency, formatDate, getAxiosError, todayISO, imgUrl, addDaysISO } from '@/lib/utils'
 import type { Producto } from '@/types'
 import { useNavigate } from 'react-router-dom'
+import { useAlCambiar } from '@/lib/useAlCambiar'
 
 interface LineaVenta {
   _key: string
@@ -90,10 +91,10 @@ export default function VentasPage() {
   const saldoCliente = clienteSel?.saldo_pendiente ?? 0
   const limiteCliente = clienteSel?.limite_credito ?? null
 
-  useEffect(() => {
-    const pred = bodegas?.find(b => b.predeterminada)
-    if (pred && !bodegaId) setBodegaId(String(pred.id))
-  }, [bodegas])
+  useAlCambiar(bodegas, lista => {
+    const pred = lista?.find(b => b.predeterminada)
+    if (pred) setBodegaId(id => id || String(pred.id))
+  })
   const { data: productos } = useQuery({ queryKey: ['productos-all', empresaId], queryFn: () => productosApi.list({ empresa_id: empresaId, per_page: 500, solo_activos: true }).then(r => r.data.data), enabled: empresaId > 0 })
 
   const { data: numData, refetch: refetchNum } = useQuery({
@@ -101,7 +102,7 @@ export default function VentasPage() {
     queryFn:  () => ventasApi.siguienteNumero(empresaId).then(r => r.data.data),
     enabled:  empresaId > 0,
   })
-  useEffect(() => { if (numData) setNFactura(numData.numero_factura ?? '') }, [numData])
+  useAlCambiar(numData, n => { if (n) setNFactura(n.numero_factura ?? '') })
 
   const crear = useMutation({
     mutationFn: (payload: unknown) => ventasApi.create(payload),
@@ -252,7 +253,8 @@ export default function VentasPage() {
   const labelCls  = "block text-xs font-semibold text-[#5F6B7A] uppercase tracking-wide mb-1.5"
 
   // ── Panel de totales (compartido entre lista y mosaico) ────────────────
-  const CartTotals = ({ compact = false }: { compact?: boolean }) => (
+  // Se llama como función (no como <Componente/>): si no, React lo vuelve a montar en cada render y los campos pierden el foco
+  const renderTotales = ({ compact = false }: { compact?: boolean } = {}) => (
     <div className={compact ? 'space-y-3' : 'space-y-4'}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-[#5F6B7A] uppercase tracking-wide">Descuento</span>
@@ -731,7 +733,7 @@ export default function VentasPage() {
               </div>
 
               <div className="border-t border-gray-100 p-4 shrink-0">
-                <CartTotals compact />
+                {renderTotales({ compact: true })}
               </div>
             </div>
           </div>
@@ -878,7 +880,7 @@ export default function VentasPage() {
           {/* Panel de totales */}
           <div className="w-full sm:w-64 shrink-0 bg-white rounded-xl border border-gray-100 shadow-sm p-5">
             <p className="text-xs font-bold text-[var(--cs)] uppercase tracking-wider mb-4">Resumen</p>
-            <CartTotals />
+            {renderTotales()}
           </div>
         </div>
 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Plus, Trash2, ArrowDownCircle, ArrowUpCircle, SlidersHorizontal, ChevronDown, ChevronRight } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/stores/authStore'
@@ -10,6 +10,7 @@ import Input from '@/components/ui/Input'
 import ComboBox from '@/components/ui/ComboBox'
 import { cn, getAxiosError, todayISO } from '@/lib/utils'
 import type { Movimiento, TipoMovimiento } from '@/types'
+import { useAlCambiar } from '@/lib/useAlCambiar'
 
 const TIPOS: { value: TipoMovimiento; label: string }[] = [
   { value: 'entrada', label: 'Entrada' },
@@ -185,10 +186,10 @@ export default function MovimientosPage() {
     queryFn: () => bodegasApi.list({ empresa_id: empresaId, per_page: 100 }).then(r => r.data.data),
     enabled: empresaId > 0,
   })
-  useEffect(() => {
-    const pred = bodegas?.find(b => b.predeterminada)
+  useAlCambiar(bodegas, lista => {
+    const pred = lista?.find(b => b.predeterminada)
     if (pred) setForm(f => f.bodega_id ? f : { ...f, bodega_id: String(pred.id) })
-  }, [bodegas])
+  })
 
   const { data: productos } = useQuery({
     queryKey: ['productos-all', empresaId],

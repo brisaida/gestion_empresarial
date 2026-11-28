@@ -9,6 +9,7 @@ import { applyTheme } from '@/lib/theme'
 import FirmaSelloSection from './FirmaSelloSection'
 import { getAxiosError } from '@/lib/utils'
 import type { Rubro } from '@/types'
+import { useAlCambiar } from '@/lib/useAlCambiar'
 
 const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
@@ -39,10 +40,9 @@ export default function ConfiguracionPage() {
   const [diasCredito,        setDiasCredito]        = useState('30')
   const [fiscal, setFiscal] = useState({ cai: '', factura_rango_desde: '', factura_rango_hasta: '', factura_fecha_limite: '' })
 
-  // Inicializar form cuando llegan los datos
-  const initialized = useRef(false)
-  if (empresa && !initialized.current) {
-    initialized.current = true
+  // Inicializar el formulario cuando llegan los datos de la empresa (y si se cambia de empresa)
+  useAlCambiar(empresa?.id, () => {
+    if (!empresa) return
     setForm({
       nombre:       empresa.nombre       ?? '',
       nombre_legal: empresa.nombre_legal ?? '',
@@ -68,7 +68,7 @@ export default function ConfiguracionPage() {
       factura_rango_hasta:  empresa.factura_rango_hasta  ?? '',
       factura_fecha_limite: empresa.factura_fecha_limite ?? '',
     })
-  }
+  })
 
   /* ── Guardar datos generales + cotizaciones ─────────────────── */
   const guardar = useMutation({

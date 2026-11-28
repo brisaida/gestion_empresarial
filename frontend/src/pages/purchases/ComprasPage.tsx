@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef } from 'react'
 import { Plus, Trash2, ShoppingCart, ClipboardList, Sparkles, Camera, Loader2, X, AlertCircle, CheckCircle2, FileText, Package } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -14,6 +14,7 @@ import ComboBox from '@/components/ui/ComboBox'
 import Modal from '@/components/ui/Modal'
 import { formatCurrency, formatDate, getAxiosError, todayISO, addDaysISO } from '@/lib/utils'
 import type { Proveedor, Producto, MetodoPagoCompra } from '@/types'
+import { useAlCambiar } from '@/lib/useAlCambiar'
 
 interface LineaItem {
   producto_id: string
@@ -75,7 +76,7 @@ function CrearProveedorModal({ open, onClose, empresaId, hint, onCreado }: Crear
   const [correo,   setCorreo]   = useState('')
   const [error,    setError]    = useState('')
 
-  useEffect(() => {
+  useAlCambiar(open ? hint ?? null : undefined, () => {
     if (open) {
       setNombre(hint?.nombre ?? '')
       setRtn(hint?.rtn ?? '')
@@ -83,7 +84,7 @@ function CrearProveedorModal({ open, onClose, empresaId, hint, onCreado }: Crear
       setCorreo(hint?.correo ?? '')
       setError('')
     }
-  }, [open, hint])
+  })
 
   const crear = useMutation({
     mutationFn: () => proveedoresApi.create({ empresa_id: empresaId, nombre, rtn: rtn || null, telefono: telefono || null, correo: correo || null, activo: true }),
@@ -139,9 +140,9 @@ function CrearProductoModal({ open, onClose, empresaId, nombreInicial, costoInic
   const [incluyeIsv,   setIncluyeIsv]   = useState(true)
   const [error,        setError]        = useState('')
 
-  useEffect(() => {
+  useAlCambiar(`${open}|${nombreInicial}|${costoInicial}`, () => {
     if (open) { setCodigo(''); setNombre(nombreInicial); setCosto(costoInicial); setPrecioVenta(''); setTasaIsv('15'); setIncluyeIsv(true); setError('') }
-  }, [open, nombreInicial, costoInicial])
+  })
 
   // Revisión de duplicados contra el catálogo activo
   const codigoNorm = codigo.trim().toLowerCase()
@@ -390,10 +391,10 @@ export default function ComprasPage() {
     queryFn: () => bodegasApi.list({ empresa_id: empresaId, per_page: 100 }).then(r => r.data.data),
     enabled: empresaId > 0,
   })
-  useEffect(() => {
-    const pred = bodegas.find(b => b.predeterminada)
+  useAlCambiar(bodegas, lista => {
+    const pred = lista.find(b => b.predeterminada)
     if (pred) setForm(f => f.bodega_id ? f : { ...f, bodega_id: String(pred.id) })
-  }, [bodegas])
+  })
   const { data: empresaConfig } = useQuery({
     queryKey: ['empresa', empresaId],
     queryFn:  () => empresaApi.get(empresaId).then(r => r.data.data),
