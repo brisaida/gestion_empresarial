@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Bell, ChevronDown, LogOut, PanelLeftClose, PanelLeft, ShieldCheck, KeyRound, ArrowLeft } from 'lucide-react'
+import { Bell, ChevronDown, LogOut, PanelLeftClose, PanelLeft, ShieldCheck, KeyRound, ArrowLeft, Lock } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/stores/authStore'
 import { authApi } from '@/api/auth'
 import { usePermisos } from '@/lib/permisos'
 import PinModal from './PinModal'
 import EmpresaSelector from './EmpresaSelector'
+import PasswordModal from './PasswordModal'
 
 interface Props {
   collapsed: boolean
@@ -17,6 +18,7 @@ export default function Navbar({ collapsed, onToggle }: Props) {
   const navigate = useNavigate()
   const [userMenu, setUserMenu] = useState(false)
   const [pinOpen, setPinOpen]   = useState(false)
+  const [passOpen, setPassOpen] = useState(false)
   const { hasPerm } = usePermisos()
   const esSuperAdmin = state.usuario?.es_super_admin ?? false
 
@@ -91,6 +93,13 @@ export default function Navbar({ collapsed, onToggle }: Props) {
                     <div className="border-t border-gray-100 my-1" />
                   </>
                 )}
+                <button
+                  onClick={() => { setUserMenu(false); setPassOpen(true) }}
+                  className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-[var(--cs)] hover:bg-gray-50 transition-colors font-medium"
+                >
+                  <Lock size={15} className="text-[var(--cp)]" />
+                  Cambiar contraseña
+                </button>
                 {hasPerm('firmar') && (
                   <button
                     onClick={() => { setUserMenu(false); setPinOpen(true) }}
@@ -114,6 +123,7 @@ export default function Navbar({ collapsed, onToggle }: Props) {
         </div>
       </div>
       <PinModal open={pinOpen} onClose={() => setPinOpen(false)} />
+      <PasswordModal open={passOpen} onClose={() => setPassOpen(false)} />
     </header>
   )
 }

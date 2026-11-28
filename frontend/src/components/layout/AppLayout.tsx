@@ -7,7 +7,7 @@ import { useAuth } from '@/stores/authStore'
 import { useIdleLogout } from '@/hooks/useIdleLogout'
 import { empresaApi } from '@/api/recursos'
 import { authApi } from '@/api/auth'
-import { Clock } from 'lucide-react'
+import { Clock, Building2 } from 'lucide-react'
 
 function useIsMobile() {
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768)
@@ -81,6 +81,8 @@ export default function AppLayout() {
   if (!state.token) return <Navigate to="/login" replace />
   // El super admin solo ve una empresa cuando entra a ella desde el panel
   if (state.usuario?.es_super_admin && !state.empresaActiva) return <Navigate to="/super-admin" replace />
+  // Usuario sin ninguna empresa activa (la desactivaron o le quitaron el acceso)
+  if (!state.empresaActiva) return <SinEmpresa nombre={state.usuario?.nombre} onSalir={handleLogout} />
 
   const handleToggle = () => {
     if (isMobile) setMobileOpen(v => !v)
@@ -135,6 +137,25 @@ export default function AppLayout() {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function SinEmpresa({ nombre, onSalir }: { nombre?: string; onSalir: () => void }) {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#F4F7FA] p-4">
+      <div className="max-w-sm w-full bg-white rounded-2xl border border-gray-100 shadow-sm p-6 text-center space-y-3">
+        <div className="w-12 h-12 mx-auto rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center">
+          <Building2 size={22} className="text-amber-500" />
+        </div>
+        <h1 className="text-lg font-bold text-[var(--cs)]">Sin empresa activa</h1>
+        <p className="text-sm text-[#5F6B7A]">
+          {nombre ? `${nombre}, tu` : 'Tu'} acceso a la empresa fue desactivado o retirado. Contacta al administrador del sistema.
+        </p>
+        <button onClick={onSalir} className="w-full mt-2 py-2.5 rounded-lg bg-[var(--cp)] text-white text-sm font-semibold hover:opacity-90">
+          Cerrar sesión
+        </button>
+      </div>
     </div>
   )
 }

@@ -93,12 +93,19 @@ class UsuarioAdminController extends ApiController
 
         $usuario->update($data);
 
+        // Contraseña nueva puesta por el administrador: se cierran sus sesiones abiertas
+        if (! empty($validated['password']) && $usuario->id !== $request->user()->id) {
+            $usuario->tokens()->delete();
+        }
+
         return response()->json(['success' => true, 'message' => 'Usuario actualizado.']);
     }
 
     public function toggle(User $usuario): JsonResponse
     {
         $usuario->update(['activo' => !$usuario->activo]);
+        // Desactivado: se cierran sus sesiones abiertas para que no pueda seguir usando el sistema
+        if (! $usuario->activo) $usuario->tokens()->delete();
         $msg = $usuario->activo ? 'Usuario activado.' : 'Usuario desactivado.';
 
         return response()->json(['success' => true, 'message' => $msg]);

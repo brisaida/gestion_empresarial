@@ -31,6 +31,12 @@ class AuthController extends ApiController
             return $this->error('Tu cuenta está desactivada. Contacta al administrador.', 403);
         }
 
+        $empresas = $this->empresasDe($user);
+        if (! $user->es_super_admin && empty($empresas)) {
+            Auth::logout();
+            return $this->error('No tienes acceso a ninguna empresa activa. Contacta al administrador.', 403);
+        }
+
         $token = $user->createToken('api-token')->plainTextToken;
         $this->bitacora->registrar(null, 'sesion', 'login', "{$user->nombre} inició sesión", usuarioId: $user->id);
 
@@ -40,7 +46,7 @@ class AuthController extends ApiController
             'data'    => [
                 'token'    => $token,
                 'usuario'  => new UsuarioResource($user),
-                'empresas' => $this->empresasDe($user),
+                'empresas' => $empresas,
             ],
         ]);
     }
@@ -99,6 +105,34 @@ class AuthController extends ApiController
         $user->forceFill(['pin_firma' => Hash::make($request->pin)])->save();
 
         return response()->json(['success' => true, 'message' => 'PIN guardado.', 'data' => new UsuarioResource($user)]);
+    }
+
+    /** El usuario cambia su propia contraseña. Cierra las demás sesiones abiertas (otros equipos). */
+    public function cambiarPassword(Request $request): JsonResponse
+    {
+        $request->validate([
+            'password_actual' => ['required', 'string'],
+            'password'        => ['required', 'string', 'min:8', 'confirmed', 'different:password_actual'],
+        ], [
+            'password.min'       => 'La nueva contraseña debe tener al menos 8 caracteres.',
+            'password.confirmed' => 'La confirmación no coincide con la nueva contraseña.',
+            'password.different' => 'La nueva contraseña debe ser distinta de la actual.',
+        ]);
+
+        $user = $request->user();
+        if (! Hash::check($request->password_actual, $user->password)) {
+            return $this->error('La contraseña actual no es correcta.', 422);
+        }
+
+        $user->update(['password' => Hash::make($request->password)]);
+        // Se conserva solo la sesión actual (si la petición no vino con token, se cierran todas)
+        $actual = $user->currentAccessToken();
+        $cerradas = $user->tokens()
+            ->when($actual instanceof \Laravel\Sanctum\PersonalAccessToken, fn($q) => $q->where('id', '!=', $actual->id))
+            ->delete();
+
+        return $this->success(['otras_sesiones_cerradas' => $cerradas],
+            'Contraseña actualizada.' . ($cerradas ? " Se cerró la sesión en {$cerradas} equipo(s) más." : ''));
     }
 
     public function logout(Request $request): JsonResponse

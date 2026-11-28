@@ -25,10 +25,18 @@ class TienePermiso
             return $next($request);
         }
 
-        $pivot = $user->empresas()
+        $empresa = $user->empresas()
             ->where('empresa_id', $empresaId)
             ->where('usuarios_empresas.activo', true)
-            ->first()?->pivot;
+            ->first();
+        $pivot = $empresa?->pivot;
+
+        if ($empresa && ! $empresa->activo) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Esta empresa está desactivada. Contacta al administrador del sistema.',
+            ], 403);
+        }
 
         if (! $pivot?->rol_id) {
             return response()->json([

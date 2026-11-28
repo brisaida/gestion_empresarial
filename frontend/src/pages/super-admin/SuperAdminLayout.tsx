@@ -1,5 +1,7 @@
 import { NavLink, Outlet, Navigate } from 'react-router-dom'
-import { Building2, Users, LogOut, ShieldCheck, ShieldEllipsis, LayoutDashboard, History } from 'lucide-react'
+import { useState } from 'react'
+import PasswordModal from '@/components/layout/PasswordModal'
+import { Building2, Users, LogOut, Lock, ShieldCheck, ShieldEllipsis, LayoutDashboard, History } from 'lucide-react'
 import { authApi } from '@/api/auth'
 import { useAuth } from '@/stores/authStore'
 import { cn } from '@/lib/utils'
@@ -14,6 +16,7 @@ const nav = [
 
 export default function SuperAdminLayout() {
   const { state, logout } = useAuth()
+  const [passOpen, setPassOpen] = useState(false)
 
   const cerrarSesion = async () => {
     try { await authApi.logout() } catch { /* el token puede haber vencido */ }
@@ -66,6 +69,11 @@ export default function SuperAdminLayout() {
             <p className="text-sm font-semibold text-white truncate">{state.usuario?.nombre}</p>
             <p className="text-[11px] text-white/45 truncate">{state.usuario?.correo}</p>
           </div>
+          <button onClick={() => setPassOpen(true)}
+            className="flex items-center gap-2 w-full px-3 py-2 rounded-lg text-sm text-white/55 hover:text-white hover:bg-white/8 transition-colors">
+            <Lock size={16} />
+            Cambiar contraseña
+          </button>
           <button onClick={cerrarSesion}
             className="flex items-center gap-2 w-full px-3 py-2 rounded-lg text-sm text-white/55 hover:text-white hover:bg-white/8 transition-colors">
             <LogOut size={16} />
@@ -73,6 +81,7 @@ export default function SuperAdminLayout() {
           </button>
         </div>
       </aside>
+      <PasswordModal open={passOpen} onClose={() => setPassOpen(false)} />
 
       {/* Contenido */}
       <main className="flex-1 overflow-y-auto p-8">

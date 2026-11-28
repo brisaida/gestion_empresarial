@@ -5,6 +5,13 @@ Cada versión se publica en producción al subirla a `main` (Railway despliega s
 
 ## Sin publicar
 
+- **Cambiar contraseña**: cada usuario puede cambiar la suya desde su menú (arriba a la derecha, o abajo en el panel de administración). Al cambiarla se cierran sus sesiones en otros equipos.
+- **Empresas desactivadas bloqueadas por completo**: sus usuarios ya no pueden usarla aunque tuvieran la sesión abierta, y si no tienen otra empresa activa no pueden iniciar sesión.
+- Al desactivar un usuario o cambiarle la contraseña desde el panel, se cierran sus sesiones abiertas.
+- Los roles de ejemplo **Vendedor** (dashboard, ventas, cotizaciones) y **Bodeguero** (inventario, traslados) ya no tienen acceso total.
+
+## Publicado el 27 nov (noche)
+
 - **Bitácora de auditoría** (Sistema → Bitácora): registra quién crea, edita, cancela, anula o elimina productos, clientes, proveedores, ventas, compras, cotizaciones, requisiciones, traslados, ajustes de inventario, abonos, pagos, tarjetas, bancos y configuración, con los valores de antes y después. También los inicios de sesión (y los intentos fallidos). Se puede filtrar por usuario, módulo, acción y fechas, y ver el historial completo de un registro.
 - El super admin tiene su propia bitácora con todas las empresas, roles y usuarios.
 - **Panel de administración del sistema**: el super admin entra directo al panel (empresas, usuarios, roles, bitácora) sin pasar por ninguna empresa. Desde Empresas puede **entrar** a cualquiera para dar soporte y volver al panel con un clic. Al crear una empresa se puede crear también su primer administrador.

@@ -57,6 +57,7 @@ class User extends Authenticatable
         $rolId = $this->empresas()
             ->where('empresa_id', $empresaId)
             ->where('usuarios_empresas.activo', true)
+            ->where('empresas.activo', true)
             ->first()?->pivot?->rol_id;
         if (! $rolId) return false;
 
