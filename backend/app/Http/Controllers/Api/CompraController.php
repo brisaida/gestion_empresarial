@@ -49,8 +49,8 @@ class CompraController extends ApiController
         if ($request->filled('search')) {
             $q = '%' . $request->search . '%';
             $query->where(function ($sub) use ($q) {
-                $sub->where('numero_factura', 'ilike', $q)
-                    ->orWhereHas('proveedor', fn($p) => $p->where('nombre', 'ilike', $q));
+                $sub->whereLike('numero_factura', $q)
+                    ->orWhereHas('proveedor', fn($p) => $p->whereLike('nombre', $q));
             });
         }
 

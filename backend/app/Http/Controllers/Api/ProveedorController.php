@@ -18,8 +18,8 @@ class ProveedorController extends ApiController
 
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
-                $q->where('nombre', 'ilike', "%{$request->search}%")
-                  ->orWhere('rtn', 'ilike', "%{$request->search}%");
+                $q->whereLike('nombre', "%{$request->search}%")
+                  ->orWhereLike('rtn', "%{$request->search}%");
             });
         }
 

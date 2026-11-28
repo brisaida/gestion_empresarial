@@ -18,7 +18,7 @@ class CategoriaController extends ApiController
         $query = Categoria::where('empresa_id', $empresaId);
 
         if ($request->filled('search')) {
-            $query->where('nombre', 'ilike', "%{$request->search}%");
+            $query->whereLike('nombre', "%{$request->search}%");
         }
 
         if ($request->boolean('solo_activos', false)) {

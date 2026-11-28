@@ -14,7 +14,7 @@ class MarcaController extends ApiController
         $query = Marca::where('empresa_id', $request->integer('empresa_id'));
 
         if ($request->filled('search')) {
-            $query->where('nombre', 'ilike', "%{$request->search}%");
+            $query->whereLike('nombre', "%{$request->search}%");
         }
 
         $data = $query->orderBy('nombre')->paginate($request->integer('per_page', 15));

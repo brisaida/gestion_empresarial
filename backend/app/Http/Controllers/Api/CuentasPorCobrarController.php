@@ -27,7 +27,7 @@ class CuentasPorCobrarController extends ApiController
             ->where('empresa_id', $empresaId)
             ->creditoPendiente()
             ->when($request->filled('search'), fn($q) => $q->whereHas('cliente',
-                fn($c) => $c->where('nombre', 'ilike', "%{$request->search}%")->orWhere('rtn', 'ilike', "%{$request->search}%")))
+                fn($c) => $c->whereLike('nombre', "%{$request->search}%")->orWhereLike('rtn', "%{$request->search}%")))
             ->get(['id', 'cliente_id', 'fecha_venta', 'fecha_vencimiento', 'saldo_pendiente', 'total']);
 
         $clientes = $ventas->groupBy('cliente_id')->map(function (Collection $facturas) {

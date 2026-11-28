@@ -30,8 +30,8 @@ class VentaController extends ApiController
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
-                $q->where('numero_factura', 'ilike', "%{$search}%")
-                  ->orWhereHas('cliente', fn($c) => $c->where('nombre', 'ilike', "%{$search}%"));
+                $q->whereLike('numero_factura', "%{$search}%")
+                  ->orWhereHas('cliente', fn($c) => $c->whereLike('nombre', "%{$search}%"));
             });
         }
 

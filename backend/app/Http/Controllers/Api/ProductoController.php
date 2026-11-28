@@ -27,9 +27,9 @@ class ProductoController extends ApiController
 
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
-                $q->where('nombre', 'ilike', "%{$request->search}%")
-                  ->orWhere('codigo', 'ilike', "%{$request->search}%")
-                  ->orWhere('codigo_barra', 'ilike', "%{$request->search}%");
+                $q->whereLike('nombre', "%{$request->search}%")
+                  ->orWhereLike('codigo', "%{$request->search}%")
+                  ->orWhereLike('codigo_barra', "%{$request->search}%");
             });
         }
 

@@ -25,7 +25,7 @@ class CuentasPorPagarController extends ApiController
             ->where('empresa_id', $request->integer('empresa_id'))
             ->creditoPendiente()
             ->when($request->filled('search'), fn($q) => $q->whereHas('proveedor',
-                fn($p) => $p->where('nombre', 'ilike', "%{$request->search}%")->orWhere('rtn', 'ilike', "%{$request->search}%")))
+                fn($p) => $p->whereLike('nombre', "%{$request->search}%")->orWhereLike('rtn', "%{$request->search}%")))
             ->get(['id', 'proveedor_id', 'fecha_compra', 'fecha_vencimiento', 'saldo_pendiente', 'total']);
 
         $proveedores = $compras->groupBy('proveedor_id')->map(function (Collection $facturas) {

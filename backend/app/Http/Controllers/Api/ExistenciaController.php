@@ -39,8 +39,8 @@ class ExistenciaController extends ApiController
         if ($request->filled('search')) {
             $search = $request->string('search');
             $query->whereHas('producto', function ($q) use ($search) {
-                $q->where('nombre', 'ilike', "%{$search}%")
-                  ->orWhere('codigo', 'ilike', "%{$search}%");
+                $q->whereLike('nombre', "%{$search}%")
+                  ->orWhereLike('codigo', "%{$search}%");
             });
         }
 
@@ -75,8 +75,8 @@ class ExistenciaController extends ApiController
 
         if ($search) {
             $query->where(function ($q) use ($search) {
-                $q->where('nombre', 'ilike', "%{$search}%")
-                  ->orWhere('codigo', 'ilike', "%{$search}%");
+                $q->whereLike('nombre', "%{$search}%")
+                  ->orWhereLike('codigo', "%{$search}%");
             });
         }
 
