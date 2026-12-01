@@ -5,6 +5,7 @@ Cada versión se publica en producción al subirla a `main` (Railway despliega s
 
 ## Sin publicar
 
+- Nueva venta: el encabezado quedó en una cuadrícula pareja de 3 columnas (factura, cliente, fecha / bodega, condición, método de pago) y el número de factura se ve completo.
 - **Decoración navideña** (1 de diciembre al 6 de enero): foquitos en el logo del inicio de sesión y colgando de la barra superior del sistema, y un saludo en el Dashboard con las ventas de diciembre (cada usuario lo puede cerrar). Cada empresa la puede apagar en Configuración → Decoración de temporada. No aparece en facturas ni documentos.
 - La pantalla de inicio de sesión siempre usa los colores de Vilena, sin importar con qué empresa se trabajó la última vez.
 - **Precio sugerido al registrar una compra**: si el costo viene más alto, en la misma línea de la compra se muestra el costo anterior y el nuevo, el precio actual con la ganancia que quedaría, y un **precio nuevo sugerido** que mantiene la ganancia del producto. Se acepta, se ajusta o se desmarca. El precio cambia **al recibir la compra** (si se cancela, no cambia nada). Requiere el permiso de Catálogos.

@@ -454,16 +454,17 @@ export default function VentasPage() {
       <form onSubmit={handleSubmit} className="space-y-4">
 
         {/* ── Cabecera: siempre visible ──────────────────────────────── */}
+        {/* Rejilla de 3 columnas iguales: documento (factura, cliente, fecha) y cobro (bodega, condición, método/plazo) */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-5 gap-y-4">
 
             <div>
               <label className={labelCls}>
                 <span className="flex items-center gap-1.5"><Hash size={11} /> N° Factura</span>
               </label>
               <div className="relative">
-                <input readOnly value={nFactura}
-                  className="w-full rounded-lg border border-gray-200 px-3 py-2.5 pr-8 text-sm font-bold text-[var(--cp)] bg-[#F4F7FA] cursor-default select-none tracking-wide" />
+                <input readOnly value={nFactura} title={nFactura}
+                  className="w-full rounded-lg border border-gray-200 px-3 py-2.5 pr-8 text-sm font-bold text-[var(--cp)] bg-[#F4F7FA] cursor-default select-none tracking-wide tabular-nums" />
                 <Lock size={12} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-300" />
               </div>
             </div>
@@ -482,6 +483,13 @@ export default function VentasPage() {
 
             <div>
               <label className={labelCls}>
+                <span className="flex items-center gap-1.5"><CalendarDays size={11} /> Fecha *</span>
+              </label>
+              <input type="date" value={fecha} onChange={e => setFecha(e.target.value)} required className={selectCls} />
+            </div>
+
+            <div>
+              <label className={labelCls}>
                 <span className="flex items-center gap-1.5"><Warehouse size={11} /> Bodega *</span>
               </label>
               <ComboBox
@@ -490,13 +498,6 @@ export default function VentasPage() {
                 onChange={v => setBodegaId(v)}
                 options={bodegas?.map(b => ({ value: b.id, label: b.nombre })) ?? []}
               />
-            </div>
-
-            <div>
-              <label className={labelCls}>
-                <span className="flex items-center gap-1.5"><CalendarDays size={11} /> Fecha *</span>
-              </label>
-              <input type="date" value={fecha} onChange={e => setFecha(e.target.value)} required className={selectCls} />
             </div>
 
             <div>
@@ -513,37 +514,38 @@ export default function VentasPage() {
                 ))}
               </div>
             </div>
-          </div>
 
-          {/* Contado: método de pago · Crédito: plazo, vencimiento y cupo del cliente */}
-          <div className="mt-4 pt-4 border-t border-gray-100">
             {!esCredito ? (
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-                <div>
-                  <label className={labelCls}>Método de pago</label>
-                  <ComboBox
-                    value={metodoPago}
-                    onChange={v => setMetodoPago(v as typeof metodoPago)}
-                    options={[
-                      { value: 'efectivo',      label: 'Efectivo' },
-                      { value: 'tarjeta',       label: 'Tarjeta' },
-                      { value: 'transferencia', label: 'Transferencia' },
-                      { value: 'mixto',         label: 'Mixto' },
-                    ]}
-                  />
-                </div>
-                {(metodoPago === 'tarjeta' || metodoPago === 'transferencia') && (
-                  <CuentaSelect empresaId={empresaId} value={cuentaId} onChange={setCuentaId} className="md:col-span-2"
-                    uso={metodoPago === 'tarjeta' ? 'cuenta_tarjeta_id' : 'cuenta_transferencia_id'} label="Cuenta donde cae el pago" />
-                )}
+              <div>
+                <label className={labelCls}>Método de pago</label>
+                <ComboBox
+                  value={metodoPago}
+                  onChange={v => setMetodoPago(v as typeof metodoPago)}
+                  options={[
+                    { value: 'efectivo',      label: 'Efectivo' },
+                    { value: 'tarjeta',       label: 'Tarjeta' },
+                    { value: 'transferencia', label: 'Transferencia' },
+                    { value: 'mixto',         label: 'Mixto' },
+                  ]}
+                />
               </div>
             ) : (
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-4 items-start">
-                <div>
-                  <label className={labelCls}>Días de crédito</label>
-                  <input type="number" min="0" max="365" step="1" value={diasCredito}
-                    onChange={e => setDiasManual(e.target.value)} className={selectCls} />
-                </div>
+              <div>
+                <label className={labelCls}>Días de crédito</label>
+                <input type="number" min="0" max="365" step="1" value={diasCredito}
+                  onChange={e => setDiasManual(e.target.value)} className={selectCls} />
+              </div>
+            )}
+
+            {/* Contado con tarjeta o transferencia: a qué cuenta cae (debajo del método de pago) */}
+            {!esCredito && (metodoPago === 'tarjeta' || metodoPago === 'transferencia') && (
+              <CuentaSelect empresaId={empresaId} value={cuentaId} onChange={setCuentaId} className="sm:col-start-2 md:col-start-3"
+                uso={metodoPago === 'tarjeta' ? 'cuenta_tarjeta_id' : 'cuenta_transferencia_id'} label="Cuenta donde cae el pago" />
+            )}
+
+            {/* Crédito: vencimiento y cupo del cliente */}
+            {esCredito && (
+              <>
                 <div>
                   <label className={labelCls}>Vence el</label>
                   <div className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm font-semibold text-[var(--cs)] bg-[#F4F7FA]">
@@ -551,12 +553,12 @@ export default function VentasPage() {
                   </div>
                 </div>
                 {!clienteId ? (
-                  <div className="col-span-2 md:col-span-3 flex items-center gap-2 px-3 py-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm md:mt-[22px]">
+                  <div className="sm:col-span-1 md:col-span-2 flex items-center gap-2 px-3 py-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm self-end">
                     <AlertTriangle size={15} className="shrink-0 text-amber-500" />
                     Selecciona el cliente al que le vendes al crédito.
                   </div>
                 ) : (
-                  <div className="col-span-2 md:col-span-3 grid grid-cols-3 gap-2 md:mt-[22px]">
+                  <div className="sm:col-span-1 md:col-span-2 grid grid-cols-3 gap-2 self-end">
                     <div className="px-3 py-1.5 rounded-lg bg-[#F4F7FA] border border-gray-100">
                       <p className="text-[10px] font-semibold text-[#5F6B7A] uppercase tracking-wide">Debe</p>
                       <p className="text-sm font-bold text-[var(--cs)]">{formatCurrency(saldoCliente)}</p>
@@ -571,14 +573,15 @@ export default function VentasPage() {
                     </div>
                   </div>
                 )}
-              </div>
-            )}
-            {pasaLimite && (
-              <p className="mt-2 text-xs font-medium text-red-600">
-                Esta venta ({formatCurrency(total)}) pasa el cupo disponible del cliente. Reduce el monto, registra un abono o sube su límite en Clientes.
-              </p>
+              </>
             )}
           </div>
+
+          {pasaLimite && (
+            <p className="mt-2 text-xs font-medium text-red-600">
+              Esta venta ({formatCurrency(total)}) pasa el cupo disponible del cliente. Reduce el monto, registra un abono o sube su límite en Clientes.
+            </p>
+          )}
 
           {/* Venta exonerada (SAR) */}
           <div className="mt-4 pt-4 border-t border-gray-100">
@@ -589,7 +592,7 @@ export default function VentasPage() {
               <span className="text-xs text-[#5F6B7A]">— no cobra ISV</span>
             </label>
             {exonerado && (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-5 gap-y-4 mt-3">
                 <div>
                   <label className={labelCls}>N° orden de compra exenta</label>
                   <input value={exoneracion.orden_compra_exenta}
