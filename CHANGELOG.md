@@ -5,6 +5,8 @@ Cada versión se publica en producción al subirla a `main` (Railway despliega s
 
 ## Sin publicar
 
+- Dashboard: la variación de "Ventas del mes" ahora compara contra los **mismos días del mes anterior** (antes comparaba contra el mes anterior completo y cada inicio de mes salía cerca de −100%). El Excel de KPIs muestra las dos cifras del mes anterior: completo y mismos días.
+- Top productos: la columna de ingreso aclara que es **sin ISV**.
 - Corregido: **Reportes → Exportar Excel → Inventario** daba error siempre (buscaba la categoría en un campo que cambió cuando los productos pasaron a tener varias categorías). Ahora muestra todas las categorías del producto separadas por coma.
 - Se quitó el saludo navideño del Dashboard; quedan solo los foquitos en la barra superior y en el login.
 

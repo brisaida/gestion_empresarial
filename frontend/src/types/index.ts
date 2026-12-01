@@ -675,6 +675,7 @@ export interface DashboardData {
     compras_mes: number
     ventas_mes: number
     ventas_mes_anterior: number
+    ventas_mes_anterior_al_dia?: number   // mismos días del mes anterior (base de la variación)
     variacion_ventas_pct: number | null
     margen_bruto_mes: number
     margen_pct: number

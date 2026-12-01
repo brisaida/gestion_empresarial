@@ -155,8 +155,9 @@ export default function ReportesExportarPage() {
       const r = res.data.data.resumen
       const rows = [
         { 'KPI': 'Ventas del mes',             'Valor': r.ventas_mes },
-        { 'KPI': 'Ventas mes anterior',         'Valor': r.ventas_mes_anterior },
-        { 'KPI': 'Variación vs mes anterior (%)', 'Valor': r.variacion_ventas_pct ?? '—' },
+        { 'KPI': 'Ventas mes anterior (completo)', 'Valor': r.ventas_mes_anterior },
+        { 'KPI': 'Ventas mes anterior (mismos días)', 'Valor': r.ventas_mes_anterior_al_dia ?? 0 },
+        { 'KPI': 'Variación vs mismos días del mes anterior (%)', 'Valor': r.variacion_ventas_pct ?? '—' },
         { 'KPI': 'Margen bruto del mes',        'Valor': r.margen_bruto_mes },
         { 'KPI': 'Margen bruto (%)',            'Valor': r.margen_pct },
         { 'KPI': 'Valor del inventario',        'Valor': r.valor_inventario },
@@ -263,7 +264,7 @@ export default function ReportesExportarPage() {
         'Producto':       r.nombre,
         'Código':         r.codigo ?? '',
         'Unidades vendidas': r.total_unidades,
-        'Ingreso total (L)': r.total_monto,
+        'Ingreso sin ISV (L)': r.total_monto,
       }))
       await writeXlsx(rows, 'Top Productos', `TopProductos_${rangeProductos.desde}_${rangeProductos.hasta}`, `Productos más vendidos del ${fmtDate(rangeProductos.desde)} al ${fmtDate(rangeProductos.hasta)}`)
     },
