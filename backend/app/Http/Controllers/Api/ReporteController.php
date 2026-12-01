@@ -104,23 +104,32 @@ class ReporteController extends ApiController
 
         $datos = DB::table('existencias as e')
             ->join('productos as p', 'e.producto_id', '=', 'p.id')
-            ->leftJoin('categorias as c', 'p.categoria_id', '=', 'c.id')
             ->where('p.empresa_id', $empresaId)
             ->where('p.activo', true)
-            ->selectRaw('p.id, p.nombre, p.codigo, p.costo, COALESCE(c.nombre,\'\') as categoria, SUM(e.cantidad) as stock_total, SUM(e.cantidad * p.costo) as valor_total')
-            ->groupBy('p.id', 'p.nombre', 'p.codigo', 'p.costo', 'c.nombre')
+            ->selectRaw('p.id, p.nombre, p.codigo, p.costo, SUM(e.cantidad) as stock_total, SUM(e.cantidad * p.costo) as valor_total')
+            ->groupBy('p.id', 'p.nombre', 'p.codigo', 'p.costo')
             ->having(DB::raw('SUM(e.cantidad)'), '>', 0)
             ->orderBy('p.nombre')
-            ->get()
-            ->map(fn ($r) => [
-                'producto_id' => $r->id,
-                'nombre'      => $r->nombre,
-                'codigo'      => $r->codigo,
-                'categoria'   => $r->categoria,
-                'costo'       => (float) $r->costo,
-                'stock_total' => (float) $r->stock_total,
-                'valor_total' => (float) $r->valor_total,
-            ]);
+            ->get();
+
+        // Un producto puede tener varias categorías (tabla producto_categorias): se listan separadas por coma
+        $categorias = DB::table('producto_categorias as pc')
+            ->join('categorias as c', 'pc.categoria_id', '=', 'c.id')
+            ->whereIn('pc.producto_id', $datos->pluck('id'))
+            ->orderBy('c.nombre')
+            ->get(['pc.producto_id', 'c.nombre'])
+            ->groupBy('producto_id')
+            ->map(fn($filas) => $filas->pluck('nombre')->implode(', '));
+
+        $datos = $datos->map(fn ($r) => [
+            'producto_id' => $r->id,
+            'nombre'      => $r->nombre,
+            'codigo'      => $r->codigo,
+            'categoria'   => $categorias[$r->id] ?? '',
+            'costo'       => (float) $r->costo,
+            'stock_total' => (float) $r->stock_total,
+            'valor_total' => (float) $r->valor_total,
+        ])->values();
 
         return response()->json(['success' => true, 'data' => $datos]);
     }
