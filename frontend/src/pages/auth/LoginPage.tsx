@@ -9,6 +9,14 @@ import { useAuth } from '@/stores/authStore'
 import { authApi } from '@/api/auth'
 import { getAxiosError } from '@/lib/utils'
 
+// El login es de la plataforma, no de una empresa: siempre con los colores de Vilena
+// (sobrescribe aquí las variables que cada empresa cambia con sus colores; ver vilena-brand-guidelines.md)
+const COLORES_VILENA = {
+  '--cp': '#0E78D8',
+  '--cs': '#072B5A',
+  '--cp-30': 'rgba(14, 120, 216, 0.30)',
+} as React.CSSProperties
+
 const schema = z.object({
   correo:   z.string().email('Correo inválido'),
   password: z.string().min(1, 'La contraseña es requerida'),
@@ -40,7 +48,7 @@ export default function LoginPage() {
   return (
     <div
       className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden"
-      style={{ background: 'linear-gradient(135deg, #031B3A 0%, var(--cs) 60%, var(--cp) 100%)' }}
+      style={{ ...COLORES_VILENA, background: 'linear-gradient(135deg, #031B3A 0%, var(--cs) 60%, var(--cp) 100%)' }}
     >
       {/* Background decorative circles */}
       <div className="absolute top-[-10%] right-[-5%] w-96 h-96 rounded-full opacity-10" style={{ background: 'radial-gradient(circle, #38D6D4, transparent 70%)' }} />
