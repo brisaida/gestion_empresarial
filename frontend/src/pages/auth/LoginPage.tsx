@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react'
 import logoVilena from '@/assets/logo-vilena.jpg'
+import LucesNavidad from '@/components/LucesNavidad'
 import { useAuth } from '@/stores/authStore'
 import { authApi } from '@/api/auth'
 import { getAxiosError } from '@/lib/utils'
@@ -59,7 +60,8 @@ export default function LoginPage() {
         <div className="bg-white rounded-2xl shadow-2xl shadow-black/40 overflow-hidden">
 
           {/* Logo */}
-          <div className="px-8 pt-8 pb-4 text-center border-b border-gray-100">
+          <div className="relative px-8 pt-10 pb-4 text-center border-b border-gray-100">
+            <LucesNavidad />
             <img src={logoVilena} alt="Vilena Cloud" className="h-16 w-auto mx-auto" />
             <p className="text-[#5F6B7A] text-xs mt-3 font-medium">Sistema de gestión empresarial</p>
           </div>

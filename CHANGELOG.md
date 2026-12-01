@@ -5,6 +5,7 @@ Cada versión se publica en producción al subirla a `main` (Railway despliega s
 
 ## Sin publicar
 
+- Foquitos navideños en el logo del inicio de sesión, solo del 1 de diciembre al 6 de enero.
 - La pantalla de inicio de sesión siempre usa los colores de Vilena, sin importar con qué empresa se trabajó la última vez.
 - **Precio sugerido al registrar una compra**: si el costo viene más alto, en la misma línea de la compra se muestra el costo anterior y el nuevo, el precio actual con la ganancia que quedaría, y un **precio nuevo sugerido** que mantiene la ganancia del producto. Se acepta, se ajusta o se desmarca. El precio cambia **al recibir la compra** (si se cancela, no cambia nada). Requiere el permiso de Catálogos.
 - **Redondeo de precios** por empresa (Configuración → Precios de venta): sin redondeo, a lempira entero, terminado en 0 o 5, o terminado en 0. Siempre redondea hacia arriba.
