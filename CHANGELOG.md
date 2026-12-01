@@ -5,6 +5,7 @@ Cada versión se publica en producción al subirla a `main` (Railway despliega s
 
 ## Sin publicar
 
+- Corregido: **Reportes → Exportar Excel → Inventario** daba error siempre (buscaba la categoría en un campo que cambió cuando los productos pasaron a tener varias categorías). Ahora muestra todas las categorías del producto separadas por coma.
 - Se quitó el saludo navideño del Dashboard; quedan solo los foquitos en la barra superior y en el login.
 
 ## Publicado el 1 dic
