@@ -4,8 +4,3 @@ export function esTemporadaNavidena(hoy = new Date()): boolean {
   return mes === 11 || (mes === 0 && hoy.getDate() <= 6)
 }
 
-/** Identificador de la temporada actual (para recordar, por ejemplo, que el usuario cerró el saludo). */
-export function claveTemporada(hoy = new Date()): string {
-  const anio = hoy.getMonth() === 0 ? hoy.getFullYear() - 1 : hoy.getFullYear()
-  return `navidad-${anio}`
-}

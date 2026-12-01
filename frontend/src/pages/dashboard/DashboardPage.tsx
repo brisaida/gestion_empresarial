@@ -4,7 +4,7 @@ import {
   TrendingDown, Boxes, ShoppingCart, BarChart2,
 } from 'lucide-react'
 import { useAuth } from '@/stores/authStore'
-import { dashboardApi, reportesApi, empresaApi } from '@/api/recursos'
+import { dashboardApi, reportesApi } from '@/api/recursos'
 import { MetricCard } from '@/components/ui/Card'
 import ProductosPendientesPanel from './ProductosPendientesPanel'
 import { formatCurrency, formatDate } from '@/lib/utils'
@@ -13,7 +13,6 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, Legend,
 } from 'recharts'
-import SaludoTemporada from './SaludoTemporada'
 
 function VariacionBadge({ pct }: { pct: number | null | undefined }) {
   if (pct == null) return <span className="text-xs text-gray-400">Sin datos mes ant.</span>
@@ -37,12 +36,6 @@ export default function DashboardPage() {
   })
 
   const r = data?.resumen
-  const { data: empresaConfig } = useQuery({
-    queryKey: ['empresa', empresaId],
-    queryFn:  () => empresaApi.get(empresaId).then(r => r.data.data),
-    enabled:  empresaId > 0,
-    staleTime: 5 * 60_000,
-  })
 
   // ── Datos para el gráfico de comparación mensual ──────────────────
   const localISO = (d: Date) =>
@@ -96,9 +89,6 @@ export default function DashboardPage() {
         <h1 className="text-xl font-bold text-[var(--cs)]">Dashboard</h1>
         <p className="text-sm text-[#5F6B7A] mt-0.5">Resumen general del negocio</p>
       </div>
-
-      <SaludoTemporada empresaId={empresaId} empresa={state.empresaActiva?.nombre ?? ''}
-        ventasMes={r?.ventas_mes} activo={empresaConfig?.decoracion_temporada !== false && !!empresaConfig} />
 
       {/* ── KPIs principales ─────────────────────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

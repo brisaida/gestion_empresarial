@@ -436,7 +436,7 @@ export default function ConfiguracionPage() {
             <input id="decoracion-temporada" type="checkbox" checked={decoracion} onChange={e => setDecoracion(e.target.checked)}
               className="mt-0.5 w-4 h-4 rounded accent-[var(--cp)]" />
             <span className="text-sm text-[var(--cs)]">
-              Mostrar foquitos navideños y un saludo en el Dashboard
+              Mostrar foquitos navideños en la barra superior
               <span className="block text-xs text-[#5F6B7A]">Del 1 de diciembre al 6 de enero. No aparece en facturas, cotizaciones ni documentos.</span>
             </span>
           </label>
