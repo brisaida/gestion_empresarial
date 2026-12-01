@@ -21,6 +21,7 @@ class Empresa extends Model
         'timeout_inactividad',
         'dias_credito',
         'redondeo_precio',
+        'decoracion_temporada',
         'config_bancos',
     ];
 
@@ -34,6 +35,7 @@ class Empresa extends Model
             'isv_rate'          => 'decimal:2',
             'config_cotizacion' => 'array',
             'config_bancos'     => 'array',
+            'decoracion_temporada' => 'boolean',
             'factura_fecha_limite' => 'date',
         ];
     }

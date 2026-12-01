@@ -51,6 +51,7 @@ export interface EmpresaConfig {
   timeout_inactividad?: number
   dias_credito?: number   // plazo por defecto de las ventas al crédito
   redondeo_precio?: number  // múltiplo para redondear precios sugeridos (0 = sin redondeo)
+  decoracion_temporada?: boolean  // foquitos y saludo navideño dentro del sistema
 }
 
 export interface AuthState {

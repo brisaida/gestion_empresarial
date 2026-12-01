@@ -45,6 +45,7 @@ class EmpresaController extends ApiController
             'timeout_inactividad'   => ['nullable', 'integer', 'min:5', 'max:480'],
             'dias_credito'          => ['nullable', 'integer', 'min:0', 'max:365'],
             'redondeo_precio'       => ['nullable', 'integer', 'in:0,1,5,10'],
+            'decoracion_temporada'  => ['nullable', 'boolean'],
         ]);
 
         if (array_key_exists('dias_credito', $validated) && $validated['dias_credito'] === null) {
@@ -180,6 +181,7 @@ class EmpresaController extends ApiController
             'timeout_inactividad'  => (int) ($e->timeout_inactividad ?? 30),
             'dias_credito'         => (int) ($e->dias_credito ?? 30),
             'redondeo_precio'      => (int) ($e->redondeo_precio ?? 0),
+            'decoracion_temporada' => (bool) ($e->decoracion_temporada ?? true),
             'tiene_firma'          => (bool) $e->firma_imagen,
             'tiene_sello'          => (bool) $e->sello_imagen,
         ];

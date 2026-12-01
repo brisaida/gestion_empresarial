@@ -40,6 +40,7 @@ export default function ConfiguracionPage() {
   const [timeoutInactividad, setTimeoutInactividad] = useState(30)
   const [diasCredito,        setDiasCredito]        = useState('30')
   const [redondeoPrecio,     setRedondeoPrecio]     = useState(0)
+  const [decoracion,         setDecoracion]         = useState(true)
   const [fiscal, setFiscal] = useState({ cai: '', factura_rango_desde: '', factura_rango_hasta: '', factura_fecha_limite: '' })
 
   // Inicializar el formulario cuando llegan los datos de la empresa (y si se cambia de empresa)
@@ -65,6 +66,7 @@ export default function ConfiguracionPage() {
     setTimeoutInactividad(empresa.timeout_inactividad ?? 30)
     setDiasCredito(String(empresa.dias_credito ?? 30))
     setRedondeoPrecio(empresa.redondeo_precio ?? 0)
+    setDecoracion(empresa.decoracion_temporada ?? true)
     setFiscal({
       cai:                  empresa.cai                  ?? '',
       factura_rango_desde:  empresa.factura_rango_desde  ?? '',
@@ -107,6 +109,7 @@ export default function ConfiguracionPage() {
       factura_fecha_limite: fiscal.factura_fecha_limite || null,
       dias_credito: diasCredito === '' ? 30 : Math.max(0, Math.min(365, Math.round(Number(diasCredito) || 0))),
       redondeo_precio: redondeoPrecio,
+      decoracion_temporada: decoracion,
     }),
     onSuccess: () => {
       setFacturacionOk(true); setFacturacionError('')
@@ -425,6 +428,18 @@ export default function ConfiguracionPage() {
               </select>
             </div>
           </div>
+        </div>
+
+        <div className="mt-6 pt-5 border-t border-gray-100">
+          <p className="text-xs font-bold text-[var(--cs)] uppercase tracking-wide mb-1">Decoración de temporada</p>
+          <label htmlFor="decoracion-temporada" className="flex items-start gap-3 cursor-pointer select-none">
+            <input id="decoracion-temporada" type="checkbox" checked={decoracion} onChange={e => setDecoracion(e.target.checked)}
+              className="mt-0.5 w-4 h-4 rounded accent-[var(--cp)]" />
+            <span className="text-sm text-[var(--cs)]">
+              Mostrar foquitos navideños y un saludo en el Dashboard
+              <span className="block text-xs text-[#5F6B7A]">Del 1 de diciembre al 6 de enero. No aparece en facturas, cotizaciones ni documentos.</span>
+            </span>
+          </label>
         </div>
 
         {facturacionError && <p className="mt-3 text-sm text-red-600">{facturacionError}</p>}

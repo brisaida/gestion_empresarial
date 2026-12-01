@@ -7,6 +7,9 @@ import { usePermisos } from '@/lib/permisos'
 import PinModal from './PinModal'
 import EmpresaSelector from './EmpresaSelector'
 import PasswordModal from './PasswordModal'
+import LucesNavidad from '@/components/LucesNavidad'
+import { useQuery } from '@tanstack/react-query'
+import { empresaApi } from '@/api/recursos'
 
 interface Props {
   collapsed: boolean
@@ -21,6 +24,13 @@ export default function Navbar({ collapsed, onToggle }: Props) {
   const [passOpen, setPassOpen] = useState(false)
   const { hasPerm } = usePermisos()
   const esSuperAdmin = state.usuario?.es_super_admin ?? false
+  const empresaId = state.empresaActiva?.id ?? 0
+  const { data: empresaConfig } = useQuery({
+    queryKey: ['empresa', empresaId],
+    queryFn:  () => empresaApi.get(empresaId).then(r => r.data.data),
+    enabled:  empresaId > 0,
+    staleTime: 5 * 60_000,
+  })
 
   const handleLogout = async () => {
     try { await authApi.logout() } catch { /* el token puede haber vencido */ }
@@ -28,7 +38,8 @@ export default function Navbar({ collapsed, onToggle }: Props) {
   }
 
   return (
-    <header className="h-14 bg-white border-b border-gray-100 flex items-center justify-between px-4 shrink-0 shadow-sm">
+    <header className="relative h-14 bg-white border-b border-gray-100 flex items-center justify-between px-4 shrink-0 shadow-sm">
+      {empresaConfig && empresaConfig.decoracion_temporada !== false && <LucesNavidad variante="barra" />}
       {/* Left */}
       <div className="flex items-center gap-3 min-w-0">
         <button

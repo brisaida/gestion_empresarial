@@ -51,6 +51,7 @@ class PrecioSugeridoCompraTest extends TestCase
         $this->assertTrue(Bitacora::where('entidad_tipo', 'Producto')->where('accion', 'editar')->where('descripcion', 'like', '%precio de venta%')->exists());
 
         $this->assertEquals(5, $this->getJson("/api/empresa?empresa_id={$this->empresaId}")->json('data.redondeo_precio'));
+        $this->assertTrue($this->getJson("/api/empresa?empresa_id={$this->empresaId}")->json('data.decoracion_temporada'));   // encendida por defecto
     }
 
     public function test_sin_precio_elegido_o_compra_cancelada_no_cambia_el_precio(): void
