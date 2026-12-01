@@ -15,6 +15,8 @@ import Modal from '@/components/ui/Modal'
 import { formatCurrency, formatDate, getAxiosError, todayISO, addDaysISO } from '@/lib/utils'
 import type { Proveedor, Producto, MetodoPagoCompra } from '@/types'
 import { useAlCambiar } from '@/lib/useAlCambiar'
+import { precioSugerido, gananciaPct } from '@/lib/precios'
+import { usePermisos } from '@/lib/permisos'
 
 interface LineaItem {
   producto_id: string
@@ -28,11 +30,15 @@ interface LineaItem {
   cant_bultos: string
   unidades_por_bulto: string
   costo_por_bulto: string
+  // precio de venta: null = usar el sugerido; texto = lo que escribió el usuario
+  precio_manual: string | null
+  no_actualizar: boolean
 }
 
 const emptyLinea = (): LineaItem => ({
   producto_id: '', cantidad: '', costo_unitario: '', lote: '', fecha_vencimiento: '',
   bulto: false, cant_bultos: '', unidades_por_bulto: '', costo_por_bulto: '',
+  precio_manual: null, no_actualizar: false,
 })
 
 const inputCls = 'w-full rounded-lg border border-gray-200 px-2 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[var(--cp)]/30 focus:border-[var(--cp)] transition-all'
@@ -370,6 +376,7 @@ export default function ComprasPage() {
 
   const [form, setForm] = useState({ proveedor_id: '', bodega_id: '', fecha_compra: todayISO(), numero_factura: '', descuento: '', impuesto: '', costo_envio: '' })
   const [lineas, setLineas] = useState<LineaItem[]>([emptyLinea()])
+  const { hasPerm } = usePermisos()
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
   const [proveedorHint, setProveedorHint] = useState<ProveedorHint | null>(null)
@@ -474,6 +481,7 @@ export default function ComprasPage() {
           lote: '', fecha_vencimiento: '',
           hint: match ? '' : item.descripcion,
           bulto: false, cant_bultos: '', unidades_por_bulto: '', costo_por_bulto: '',
+          precio_manual: null, no_actualizar: false,
         }
       }))
     }
@@ -489,7 +497,33 @@ export default function ComprasPage() {
   }
 
   const setLinea = (i: number, field: keyof LineaItem, value: string) =>
-    setLineas(prev => prev.map((l, idx) => idx === i ? { ...l, [field]: value } : l))
+    setLineas(prev => prev.map((l, idx) => idx !== i ? l
+      : field === 'producto_id' ? { ...l, producto_id: value, precio_manual: null, no_actualizar: false }
+      : { ...l, [field]: value }))
+
+  const setPrecioLinea = (i: number, cambios: Partial<Pick<LineaItem, 'precio_manual' | 'no_actualizar'>>) =>
+    setLineas(prev => prev.map((l, idx) => idx === i ? { ...l, ...cambios } : l))
+
+  // ── Precio de venta sugerido (mantiene la ganancia actual del producto) ──
+  const puedePrecios = hasPerm('catalogos')
+  const redondeo     = empresaConfig?.redondeo_precio ?? 0
+  const infoPrecio = (l: LineaItem) => {
+    const p = productos.find(x => String(x.id) === l.producto_id)
+    const costoNuevo = Number(l.costo_unitario)
+    if (!p || !(costoNuevo > 0)) return null
+    const sube     = p.costo > 0 && costoNuevo > p.costo + 0.004
+    const sugerido = sube ? precioSugerido(p.precio_venta, p.costo, costoNuevo, redondeo) : null
+    const editando = l.precio_manual !== null
+    const valor    = editando ? Number(l.precio_manual) : sugerido
+    const aplicar  = puedePrecios && !l.no_actualizar && (sube || editando) && valor != null && valor > 0
+      && Math.abs(valor - p.precio_venta) >= 0.005
+    const tasa = p.tasa_isv ?? empresaConfig?.isv_rate ?? 15
+    return {
+      p, costoNuevo, sube, sugerido, editando, valor, aplicar,
+      gananciaHoy:   gananciaPct(p.precio_venta, costoNuevo, p.precio_incluye_isv, tasa),
+      gananciaNueva: valor ? gananciaPct(valor, costoNuevo, p.precio_incluye_isv, tasa) : null,
+    }
+  }
 
   function toggleBulto(i: number) {
     setLineas(prev => prev.map((l, idx) => {
@@ -537,6 +571,7 @@ export default function ComprasPage() {
         dias_credito: condicion === 'credito' ? diasNum : null,
         detalles: lineas.map(l => ({
           producto_id: Number(l.producto_id), cantidad: Number(l.cantidad), costo_unitario: Number(l.costo_unitario),
+          precio_venta_nuevo: infoPrecio(l)?.aplicar ? infoPrecio(l)!.valor : null,
           lote: l.lote || null, fecha_vencimiento: l.fecha_vencimiento || null,
         })),
       })
@@ -745,6 +780,53 @@ export default function ComprasPage() {
                       </button>
                     </div>
                   </div>
+
+                  {puedePrecios && (() => {
+                    const info = infoPrecio(l)
+                    if (!info) return null
+                    const pct = (n: number | null) => n == null ? '—' : `${n.toFixed(1)}%`
+                    const cambioCosto = info.p.costo > 0 ? ((info.costoNuevo / info.p.costo - 1) * 100) : null
+                    return (
+                      <div className="px-3 pb-3 -mt-1">
+                        <div className={`rounded-lg border px-3 py-2.5 text-xs flex flex-wrap items-center gap-x-5 gap-y-2 ${info.sube ? 'bg-amber-50 border-amber-200' : 'bg-white border-gray-100'}`}>
+                          <span className="text-[#5F6B7A]">
+                            Costo {formatCurrency(info.p.costo)} → <b className="text-[var(--cs)]">{formatCurrency(info.costoNuevo)}</b>
+                            {cambioCosto != null && Math.abs(cambioCosto) >= 0.05 && (
+                              <span className={cambioCosto > 0 ? 'text-amber-700 font-semibold' : 'text-emerald-700 font-semibold'}> ({cambioCosto > 0 ? '+' : ''}{cambioCosto.toFixed(1)}%)</span>
+                            )}
+                          </span>
+                          <span className="text-[#5F6B7A]">
+                            Precio actual <b className="text-[var(--cs)]">{formatCurrency(info.p.precio_venta)}</b>
+                            {' '}· ganancia <b className={info.sube ? 'text-amber-700' : 'text-[var(--cs)]'}>{pct(info.gananciaHoy)}</b>
+                          </span>
+                          {(info.sube || info.editando) ? (
+                            <span className="flex items-center gap-2 flex-wrap">
+                              <label className="inline-flex items-center gap-1.5 font-semibold text-[var(--cs)] cursor-pointer select-none">
+                                <input type="checkbox" checked={!l.no_actualizar} onChange={e => setPrecioLinea(i, { no_actualizar: !e.target.checked })}
+                                  className="rounded accent-[var(--cp)]" />
+                                Nuevo precio
+                              </label>
+                              <span className="relative w-28">
+                                <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[#5F6B7A] font-bold pointer-events-none">L</span>
+                                <input type="number" step="0.01" min="0" disabled={l.no_actualizar}
+                                  value={l.precio_manual ?? (info.sugerido != null ? String(info.sugerido) : '')}
+                                  onChange={e => setPrecioLinea(i, { precio_manual: e.target.value })}
+                                  className="w-full pl-5 pr-2 py-1 rounded-md border border-gray-200 bg-white text-right font-semibold text-[var(--cs)] disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-[var(--cp)]/30" />
+                              </span>
+                              {!l.no_actualizar && <span className="text-[#5F6B7A]">ganancia {pct(info.gananciaNueva)}</span>}
+                              {info.editando && info.sugerido != null && Number(l.precio_manual) !== info.sugerido && (
+                                <button type="button" onClick={() => setPrecioLinea(i, { precio_manual: null })}
+                                  className="text-[var(--cp)] font-semibold hover:underline">Usar sugerido ({formatCurrency(info.sugerido)})</button>
+                              )}
+                            </span>
+                          ) : (
+                            <button type="button" onClick={() => setPrecioLinea(i, { precio_manual: String(info.p.precio_venta), no_actualizar: false })}
+                              className="text-[var(--cp)] font-semibold hover:underline">Cambiar precio de venta</button>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })()}
 
                   {prod && (prod.maneja_lote || prod.maneja_vencimiento) && (
                     <div className="flex gap-3 px-3 pb-3 -mt-1">

@@ -44,6 +44,7 @@ class EmpresaController extends ApiController
             'color_secundario'      => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'timeout_inactividad'   => ['nullable', 'integer', 'min:5', 'max:480'],
             'dias_credito'          => ['nullable', 'integer', 'min:0', 'max:365'],
+            'redondeo_precio'       => ['nullable', 'integer', 'in:0,1,5,10'],
         ]);
 
         if (array_key_exists('dias_credito', $validated) && $validated['dias_credito'] === null) {
@@ -178,6 +179,7 @@ class EmpresaController extends ApiController
             'color_secundario'     => $e->color_secundario    ?? '#072B5A',
             'timeout_inactividad'  => (int) ($e->timeout_inactividad ?? 30),
             'dias_credito'         => (int) ($e->dias_credito ?? 30),
+            'redondeo_precio'      => (int) ($e->redondeo_precio ?? 0),
             'tiene_firma'          => (bool) $e->firma_imagen,
             'tiene_sello'          => (bool) $e->sello_imagen,
         ];

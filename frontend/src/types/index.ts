@@ -50,6 +50,7 @@ export interface EmpresaConfig {
   tiene_sello?: boolean
   timeout_inactividad?: number
   dias_credito?: number   // plazo por defecto de las ventas al crédito
+  redondeo_precio?: number  // múltiplo para redondear precios sugeridos (0 = sin redondeo)
 }
 
 export interface AuthState {
@@ -228,6 +229,7 @@ export interface DetalleCompra {
   producto_id: number
   cantidad: number
   costo_unitario: number
+  precio_venta_nuevo?: number | null   // precio elegido en la compra; se aplica al recibirla
   subtotal: number
   lote?: string
   fecha_vencimiento?: string

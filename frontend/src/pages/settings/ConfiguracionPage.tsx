@@ -10,6 +10,7 @@ import FirmaSelloSection from './FirmaSelloSection'
 import { getAxiosError } from '@/lib/utils'
 import type { Rubro } from '@/types'
 import { useAlCambiar } from '@/lib/useAlCambiar'
+import { OPCIONES_REDONDEO } from '@/lib/precios'
 
 const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
@@ -38,6 +39,7 @@ export default function ConfiguracionPage() {
   const [colorSecundario,    setColorSecundario]    = useState('#072B5A')
   const [timeoutInactividad, setTimeoutInactividad] = useState(30)
   const [diasCredito,        setDiasCredito]        = useState('30')
+  const [redondeoPrecio,     setRedondeoPrecio]     = useState(0)
   const [fiscal, setFiscal] = useState({ cai: '', factura_rango_desde: '', factura_rango_hasta: '', factura_fecha_limite: '' })
 
   // Inicializar el formulario cuando llegan los datos de la empresa (y si se cambia de empresa)
@@ -62,6 +64,7 @@ export default function ConfiguracionPage() {
     setColorSecundario(empresa.color_secundario ?? '#072B5A')
     setTimeoutInactividad(empresa.timeout_inactividad ?? 30)
     setDiasCredito(String(empresa.dias_credito ?? 30))
+    setRedondeoPrecio(empresa.redondeo_precio ?? 0)
     setFiscal({
       cai:                  empresa.cai                  ?? '',
       factura_rango_desde:  empresa.factura_rango_desde  ?? '',
@@ -103,6 +106,7 @@ export default function ConfiguracionPage() {
       factura_rango_hasta:  fiscal.factura_rango_hasta.trim() || null,
       factura_fecha_limite: fiscal.factura_fecha_limite || null,
       dias_credito: diasCredito === '' ? 30 : Math.max(0, Math.min(365, Math.round(Number(diasCredito) || 0))),
+      redondeo_precio: redondeoPrecio,
     }),
     onSuccess: () => {
       setFacturacionOk(true); setFacturacionError('')
@@ -406,6 +410,20 @@ export default function ConfiguracionPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input label="Días de crédito por defecto" type="number" min="0" max="365" step="1"
               value={diasCredito} onChange={e => setDiasCredito(e.target.value)} />
+          </div>
+        </div>
+
+        <div className="mt-6 pt-5 border-t border-gray-100">
+          <p className="text-xs font-bold text-[var(--cs)] uppercase tracking-wide mb-1">Precios de venta</p>
+          <p className="text-xs text-[#5F6B7A] mb-4">Cuando una compra trae un costo más alto, se sugiere el precio nuevo para mantener la ganancia del producto. El precio sugerido se redondea hacia arriba así:</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="redondeo-precio" className="block text-xs font-semibold text-[var(--cs)] uppercase tracking-wide mb-1">Redondeo del precio sugerido</label>
+              <select id="redondeo-precio" value={redondeoPrecio} onChange={e => setRedondeoPrecio(Number(e.target.value))}
+                className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[var(--cp)]/30 focus:border-[var(--cp)]">
+                {OPCIONES_REDONDEO.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </div>
           </div>
         </div>
 

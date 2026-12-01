@@ -143,6 +143,23 @@ class InventarioService
     }
 
     /**
+     * Al recibir una compra: aplica los precios de venta que se eligieron al registrarla.
+     * Devuelve cuántos productos cambiaron de precio (la bitácora registra cada cambio).
+     */
+    public function aplicarPreciosDeCompra(\App\Models\Compra $compra): int
+    {
+        $cambiados = 0;
+        foreach ($compra->detalles->whereNotNull('precio_venta_nuevo') as $det) {
+            $producto = Producto::find($det->producto_id);
+            $nuevo = round((float) $det->precio_venta_nuevo, 2);
+            if (! $producto || $nuevo <= 0 || abs((float) $producto->precio_venta - $nuevo) < 0.005) continue;
+            $producto->update(['precio_venta' => $nuevo]);
+            $cambiados++;
+        }
+        return $cambiados;
+    }
+
+    /**
      * Procesa una venta: crea movimiento de salida por cada línea con producto.
      */
     public function procesarVenta(\App\Models\Venta $venta, int $usuarioId): void

@@ -20,6 +20,7 @@ class Empresa extends Model
         'color_primario', 'color_secundario',
         'timeout_inactividad',
         'dias_credito',
+        'redondeo_precio',
         'config_bancos',
     ];
 

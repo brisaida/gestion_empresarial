@@ -50,6 +50,7 @@ class CompraResource extends JsonResource
                 'producto'        => $d->producto ? ['id' => $d->producto->id, 'codigo' => $d->producto->codigo, 'nombre' => $d->producto->nombre] : null,
                 'cantidad'        => (float) $d->cantidad,
                 'costo_unitario'  => (float) $d->costo_unitario,
+                'precio_venta_nuevo' => $d->precio_venta_nuevo !== null ? (float) $d->precio_venta_nuevo : null,
                 'subtotal'        => (float) $d->subtotal,
                 'cantidad_devuelta' => (float) ($d->cantidad_devuelta ?? 0),
                 'lote'            => $d->lote,

@@ -10,7 +10,7 @@ class DetalleCompra extends Model
 
     protected $fillable = [
         'compra_id', 'producto_id',
-        'cantidad', 'costo_unitario', 'subtotal',
+        'cantidad', 'costo_unitario', 'precio_venta_nuevo', 'subtotal',
         'lote', 'fecha_vencimiento',
     ];
 

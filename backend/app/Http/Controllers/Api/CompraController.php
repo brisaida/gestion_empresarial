@@ -108,12 +108,16 @@ class CompraController extends ApiController
             app(\App\Services\TarjetaService::class)->sincronizarCompra($compra, $request->user()->id);
             app(\App\Services\BancoService::class)->sincronizarCompra($compra, $validated['cuenta_bancaria_id'] ?? null, $request->user()->id);
 
+            // Cambiar precios de venta requiere el permiso de catálogos (productos)
+            $puedePrecios = $request->user()->tienePermiso($compra->empresa_id, 'catalogos');
+
             foreach ($validated['detalles'] as $det) {
                 DetalleCompra::create([
                     'compra_id'        => $compra->id,
                     'producto_id'      => $det['producto_id'],
                     'cantidad'         => $det['cantidad'],
                     'costo_unitario'   => $det['costo_unitario'],
+                    'precio_venta_nuevo' => $puedePrecios ? ($det['precio_venta_nuevo'] ?? null) : null,
                     'subtotal'         => $det['cantidad'] * $det['costo_unitario'],
                     'lote'             => $det['lote'] ?? null,
                     'fecha_vencimiento' => $det['fecha_vencimiento'] ?? null,
@@ -151,17 +155,19 @@ class CompraController extends ApiController
         }
 
         try {
-            DB::transaction(function () use ($compra, $request) {
+            $precios = DB::transaction(function () use ($compra, $request) {
                 $compra->update(['estado' => 'recibida']);
                 $compra->load('detalles');
                 $this->inventario->procesarCompra($compra, $request->user()->id);
+                return $this->inventario->aplicarPreciosDeCompra($compra);
             });
         } catch (\DomainException $e) {
             return $this->error($e->getMessage(), 422);
         }
 
         $compra->load(['proveedor', 'bodega', 'tarjeta', 'requisicion:id,numero_requisicion', 'detalles.producto']);
-        return response()->json(['success' => true, 'message' => 'Compra recibida y stock actualizado.', 'data' => new CompraResource($compra)]);
+        $mensaje = 'Compra recibida y stock actualizado.' . ($precios ? " Se actualizó el precio de venta de {$precios} producto(s)." : '');
+        return response()->json(['success' => true, 'message' => $mensaje, 'data' => new CompraResource($compra)]);
     }
 
     public function cancelar(Request $request, Compra $compra): JsonResponse

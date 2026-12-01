@@ -46,6 +46,7 @@ class StoreCompraRequest extends FormRequest
             'detalles.*.producto_id'       => ['required', 'integer', 'exists:productos,id'],
             'detalles.*.cantidad'          => ['required', 'numeric', 'min:0.0001'],
             'detalles.*.costo_unitario'    => ['required', 'numeric', 'min:0'],
+            'detalles.*.precio_venta_nuevo' => ['nullable', 'numeric', 'min:0'],
             'detalles.*.lote'              => ['nullable', 'string', 'max:60'],
             'detalles.*.fecha_vencimiento' => ['nullable', 'date'],
         ];
