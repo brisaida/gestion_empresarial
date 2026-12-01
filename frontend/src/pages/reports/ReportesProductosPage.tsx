@@ -87,7 +87,7 @@ export default function ReportesProductosPage() {
                 <th className="px-4 py-3 text-left text-xs font-semibold text-[#5F6B7A] uppercase tracking-wide w-8">#</th>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-[#5F6B7A] uppercase tracking-wide">Producto</th>
                 <th className="px-4 py-3 text-right text-xs font-semibold text-[#5F6B7A] uppercase tracking-wide w-28">Unidades</th>
-                <th className="px-4 py-3 text-right text-xs font-semibold text-[#5F6B7A] uppercase tracking-wide w-32">Ingreso</th>
+                <th className="px-4 py-3 text-right text-xs font-semibold text-[#5F6B7A] uppercase tracking-wide w-32" title="Precio de venta sin ISV, neto de devoluciones">Ingreso sin ISV</th>
                 <th className="px-4 py-3 w-48"></th>
               </tr>
             </thead>

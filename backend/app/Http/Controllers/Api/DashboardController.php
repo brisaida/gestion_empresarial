@@ -52,8 +52,16 @@ class DashboardController extends ApiController
             ->whereBetween('fecha_venta', [$inicioMesAnt, $finMesAnt])
             ->sum(DB::raw('total - monto_devuelto'));
 
-        $variacionVentas = $ventasMesAnterior > 0
-            ? round((((float) $ventasMes - (float) $ventasMesAnterior) / (float) $ventasMesAnterior) * 100, 1)
+        // La variación se compara contra los MISMOS días del mes anterior (1 al día de hoy),
+        // no contra el mes anterior completo: si no, cada inicio de mes sale cerca de −100%.
+        $mismoDiaMesAnt = now()->subMonthNoOverflow()->toDateString();
+        $ventasMesAnteriorAlDia = Venta::where('empresa_id', $empresaId)
+            ->where('estado', 'completada')
+            ->whereBetween('fecha_venta', [$inicioMesAnt, $mismoDiaMesAnt])
+            ->sum(DB::raw('total - monto_devuelto'));
+
+        $variacionVentas = $ventasMesAnteriorAlDia > 0
+            ? round((((float) $ventasMes - (float) $ventasMesAnteriorAlDia) / (float) $ventasMesAnteriorAlDia) * 100, 1)
             : null;
 
         // Margen bruto del mes (ventas - costo de lo vendido)
@@ -145,6 +153,7 @@ class DashboardController extends ApiController
                     'compras_mes'               => (float) $comprasMes,
                     'ventas_mes'                => (float) $ventasMes,
                     'ventas_mes_anterior'       => (float) $ventasMesAnterior,
+                    'ventas_mes_anterior_al_dia' => (float) $ventasMesAnteriorAlDia,
                     'variacion_ventas_pct'      => $variacionVentas,
                     'margen_bruto_mes'          => $margenBruto,
                     'margen_pct'                => $margenPct,

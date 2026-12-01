@@ -15,12 +15,12 @@ import {
 } from 'recharts'
 
 function VariacionBadge({ pct }: { pct: number | null | undefined }) {
-  if (pct == null) return <span className="text-xs text-gray-400">Sin datos mes ant.</span>
+  if (pct == null) return <span className="text-xs text-gray-400" title="No hubo ventas en los mismos días del mes anterior">Sin datos del mes anterior</span>
   const up = pct >= 0
   return (
     <span className={`inline-flex items-center gap-0.5 text-xs font-semibold ${up ? 'text-emerald-600' : 'text-red-500'}`}>
       {up ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
-      {up ? '+' : ''}{pct}% vs mes ant.
+      {up ? '+' : ''}{pct}% vs mismos días del mes ant.
     </span>
   )
 }
