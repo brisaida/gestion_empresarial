@@ -260,6 +260,8 @@ export const ventasApi = {
   get:              (id: number) => get<Venta>(`/ventas/${id}`),
   create:           (data: unknown) => create<Venta>('/ventas', data),
   cancelar:         (id: number, motivo: string) => client.post<ApiResponse<Venta>>(`/ventas/${id}/cancelar`, { motivo }),
+  cambiarMetodoPago: (id: number, data: { metodo_pago: MetodoPago; cuenta_bancaria_id: number | null; motivo: string }) =>
+    client.patch<ApiResponse<Venta>>(`/ventas/${id}/metodo-pago`, data),
   devolver:         (id: number, data: NuevaDevolucion) => client.post<ApiResponse<DevolucionVenta>>(`/ventas/${id}/devoluciones`, data),
   siguienteNumero:  (empresaId: number) =>
     client.get<ApiResponse<{ numero_factura: string | null; aviso: string | null; bloqueado: boolean }>>('/ventas/siguiente-numero', { params: { empresa_id: empresaId } }),

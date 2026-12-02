@@ -175,6 +175,74 @@ class VentaController extends ApiController
         return response()->json(['success' => true, 'data' => new VentaResource($venta)]);
     }
 
+    private const METODOS = ['efectivo' => 'Efectivo', 'tarjeta' => 'Tarjeta', 'transferencia' => 'Transferencia', 'mixto' => 'Mixto'];
+
+    /**
+     * Corrige la forma de pago de una venta de contado ya emitida (p. ej. se marcó efectivo y
+     * fue transferencia). Rehace el movimiento bancario y deja el cambio y su motivo en la bitácora.
+     */
+    public function cambiarMetodoPago(Request $request, Venta $venta): JsonResponse
+    {
+        abort_unless($request->user()->tienePermiso($venta->empresa_id, 'ventas'), 404);
+
+        $validated = $request->validate([
+            'metodo_pago'        => ['required', 'string', 'in:' . implode(',', array_keys(self::METODOS))],
+            'cuenta_bancaria_id' => ['nullable', 'integer'],
+            'motivo'             => ['required', 'string', 'min:3', 'max:500'],
+        ], ['motivo.required' => 'Escribe el motivo del cambio.']);
+
+        $banco = app(\App\Services\BancoService::class);
+        try {
+            $venta = DB::transaction(function () use ($venta, $validated, $request, $banco) {
+                $venta = Venta::lockForUpdate()->findOrFail($venta->id);
+                if ($venta->estado === 'cancelada') {
+                    throw new \DomainException('La venta está cancelada.');
+                }
+                if ($venta->condicion === 'credito') {
+                    throw new \DomainException('Es una venta al crédito: la forma de pago se registra en cada abono.');
+                }
+                $nuevo = $validated['metodo_pago'];
+                $cuentaNueva = $validated['cuenta_bancaria_id'] ?? null;
+                if ($nuevo === $venta->metodo_pago && (! $cuentaNueva || $cuentaNueva === $venta->cuenta_bancaria_id)) {
+                    throw new \DomainException('La venta ya tiene esa forma de pago.');
+                }
+
+                $venta->loadMissing('cuentaBancaria');
+                $antes = [
+                    'metodo_pago'        => self::METODOS[$venta->metodo_pago] ?? $venta->metodo_pago,
+                    'cuenta_bancaria_id' => $venta->cuentaBancaria?->etiqueta(),
+                ];
+                $metodoAnterior = $antes['metodo_pago'];
+
+                // Una sola fila en la bitácora (con el motivo) en lugar de los eventos automáticos
+                \App\Services\BitacoraService::pausar(function () use ($venta, $nuevo, $cuentaNueva, $request, $banco) {
+                    $banco->anularPor('venta_id', $venta->id);
+                    $venta->update(['metodo_pago' => $nuevo, 'cuenta_bancaria_id' => null]);
+                    $banco->registrarVenta($venta, $cuentaNueva, $request->user()->id);
+                });
+
+                $venta->refresh()->load('cuentaBancaria');
+                app(\App\Services\BitacoraService::class)->registrar(
+                    $venta->empresa_id, 'ventas', 'editar',
+                    "Venta {$venta->numero_factura}: forma de pago {$metodoAnterior} → " . self::METODOS[$nuevo] . ". Motivo: {$validated['motivo']}",
+                    $antes,
+                    [
+                        'metodo_pago'        => self::METODOS[$nuevo],
+                        'cuenta_bancaria_id' => $venta->cuentaBancaria?->etiqueta(),
+                        'motivo_cambio'      => $validated['motivo'],
+                    ],
+                    $venta,
+                );
+                return $venta;
+            });
+        } catch (\DomainException $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        $venta->load(['cliente', 'bodega']);
+        return $this->success(new VentaResource($venta), 'Forma de pago actualizada.');
+    }
+
     public function cancelar(Request $request, Venta $venta): JsonResponse
     {
         abort_unless($request->user()->tienePermiso($venta->empresa_id, 'ventas'), 404);

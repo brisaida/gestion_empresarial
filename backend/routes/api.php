@@ -140,6 +140,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('ventas/siguiente-numero', [VentaController::class, 'siguienteNumero']);
         Route::apiResource('ventas', VentaController::class)->only(['index', 'store', 'show']);
         Route::post('ventas/{venta}/cancelar', [VentaController::class, 'cancelar']);
+        Route::patch('ventas/{venta}/metodo-pago', [VentaController::class, 'cambiarMetodoPago']);
 
         // Devoluciones de clientes
         Route::post('ventas/{venta}/devoluciones',          [DevolucionController::class, 'devolverVenta']);
