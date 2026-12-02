@@ -10,7 +10,6 @@ Cada versión se publica en producción al subirla a `main` (Railway despliega s
 - Top productos: la columna de ingreso aclara que es **sin ISV**.
 - Corregido: **Reportes → Exportar Excel → Inventario** daba error siempre (buscaba la categoría en un campo que cambió cuando los productos pasaron a tener varias categorías). Ahora muestra todas las categorías del producto separadas por coma.
 - Se quitó el saludo navideño del Dashboard; quedan solo los foquitos en la barra superior y en el login.
-
 - Nueva venta: el encabezado quedó en una cuadrícula pareja de 3 columnas (factura, cliente, fecha / bodega, condición, método de pago) y el número de factura se ve completo.
 - **Decoración navideña** (1 de diciembre al 6 de enero): foquitos en el logo del inicio de sesión y colgando de la barra superior del sistema, y un saludo en el Dashboard con las ventas de diciembre (cada usuario lo puede cerrar). Cada empresa la puede apagar en Configuración → Decoración de temporada. No aparece en facturas ni documentos.
 - La pantalla de inicio de sesión siempre usa los colores de Vilena, sin importar con qué empresa se trabajó la última vez.
