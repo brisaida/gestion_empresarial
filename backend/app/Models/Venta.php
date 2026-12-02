@@ -45,6 +45,11 @@ class Venta extends Model
         return $this->belongsTo(Empresa::class);
     }
 
+    public function cuentaBancaria()
+    {
+        return $this->belongsTo(CuentaBancaria::class);
+    }
+
     public function cliente()
     {
         return $this->belongsTo(Cliente::class);

@@ -3,14 +3,13 @@
 Lo que cambió en el sistema, de lo más reciente a lo más antiguo.
 Cada versión se publica en producción al subirla a `main` (Railway despliega solo).
 
-## Sin publicar
+## Publicado el 1 dic
 
+- **Cambiar la forma de pago de una venta** (Historial de ventas → clic en el método de pago): para corregir una factura de contado que se marcó con el método equivocado (p. ej. efectivo cuando fue transferencia). Pide el motivo y, si aplica, la cuenta bancaria; rehace el movimiento en bancos (y la comisión POS si es tarjeta). Cada cambio queda en la **Bitácora** con usuario, fecha, método anterior y nuevo, y el motivo. No aplica a ventas al crédito ni canceladas; el cierre de una caja ya cerrada no cambia.
 - Dashboard: la variación de "Ventas del mes" ahora compara contra los **mismos días del mes anterior** (antes comparaba contra el mes anterior completo y cada inicio de mes salía cerca de −100%). El Excel de KPIs muestra las dos cifras del mes anterior: completo y mismos días.
 - Top productos: la columna de ingreso aclara que es **sin ISV**.
 - Corregido: **Reportes → Exportar Excel → Inventario** daba error siempre (buscaba la categoría en un campo que cambió cuando los productos pasaron a tener varias categorías). Ahora muestra todas las categorías del producto separadas por coma.
 - Se quitó el saludo navideño del Dashboard; quedan solo los foquitos en la barra superior y en el login.
-
-## Publicado el 1 dic
 
 - Nueva venta: el encabezado quedó en una cuadrícula pareja de 3 columnas (factura, cliente, fecha / bodega, condición, método de pago) y el número de factura se ve completo.
 - **Decoración navideña** (1 de diciembre al 6 de enero): foquitos en el logo del inicio de sesión y colgando de la barra superior del sistema, y un saludo en el Dashboard con las ventas de diciembre (cada usuario lo puede cerrar). Cada empresa la puede apagar en Configuración → Decoración de temporada. No aparece en facturas ni documentos.

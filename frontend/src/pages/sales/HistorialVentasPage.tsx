@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type React from 'react'
-import { XCircle, Download, Loader2, Banknote, CreditCard, ArrowLeftRight, Layers, Clock, HandCoins, Undo2 } from 'lucide-react'
+import { XCircle, Download, Loader2, Banknote, CreditCard, ArrowLeftRight, Layers, Clock, HandCoins, Undo2, Pencil } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/stores/authStore'
 import { ventasApi, empresaApi } from '@/api/recursos'
@@ -14,6 +14,7 @@ import AbonoModal, { type AbonoDestino } from '@/components/credito/AbonoModal'
 import EstadoPagoBadge from '@/components/credito/EstadoPagoBadge'
 import DevolucionModal, { type DevolucionDestino } from '@/components/credito/DevolucionModal'
 import { formatoNumeroFactura } from '@/lib/printVenta'
+import CuentaSelect from '@/components/tarjetas/CuentaSelect'
 import type { Venta, EstadoVenta, MetodoPago } from '@/types'
 
 function EstadoBadge({ estado }: { estado: EstadoVenta }) {
@@ -56,6 +57,11 @@ export default function HistorialVentasPage() {
   const [abono, setAbono]             = useState<AbonoDestino | null>(null)
   const [devolucion, setDevolucion]   = useState<DevolucionDestino | null>(null)
   const [motivo, setMotivo]           = useState('')
+  const [cambioPago, setCambioPago]   = useState<Venta | null>(null)
+  const [nuevoMetodo, setNuevoMetodo] = useState<MetodoPago>('transferencia')
+  const [cuentaId, setCuentaId]       = useState('')
+  const [motivoPago, setMotivoPago]   = useState('')
+  const [pagoError, setPagoError]     = useState('')
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['ventas', empresaId, page, search, condicion],
@@ -76,6 +82,29 @@ export default function HistorialVentasPage() {
       setActionError('')
     },
     onError: (err) => setActionError(getAxiosError(err)),
+  })
+
+  const abrirCambioPago = (v: Venta) => {
+    setCambioPago(v)
+    setNuevoMetodo(v.metodo_pago === 'transferencia' ? 'efectivo' : 'transferencia')
+    setCuentaId('')
+    setMotivoPago('')
+    setPagoError('')
+  }
+
+  const cambiarPago = useMutation({
+    mutationFn: () => ventasApi.cambiarMetodoPago(cambioPago!.id, {
+      metodo_pago: nuevoMetodo,
+      cuenta_bancaria_id: (nuevoMetodo === 'tarjeta' || nuevoMetodo === 'transferencia') && cuentaId ? Number(cuentaId) : null,
+      motivo: motivoPago.trim(),
+    }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ventas'] })
+      qc.invalidateQueries({ queryKey: ['caja-actual'] })
+      qc.invalidateQueries({ queryKey: ['cuentas-banco'] })
+      setCambioPago(null)
+    },
+    onError: (err) => setPagoError(getAxiosError(err)),
   })
 
   /* ── Botón PDF ────────────────────────────────────────────────── */
@@ -134,6 +163,12 @@ export default function HistorialVentasPage() {
           </span>
           {r.estado === 'completada' && <EstadoPagoBadge venta={r} />}
         </div>
+      ) : r.estado === 'completada' ? (
+        <button onClick={() => abrirCambioPago(r)} title="Cambiar forma de pago"
+          className="group inline-flex items-center gap-1 rounded-full hover:ring-2 hover:ring-[var(--cp)]/30 transition">
+          <MetodoPagoBadge metodo={r.metodo_pago} />
+          <Pencil size={11} className="text-gray-300 group-hover:text-[var(--cp)]" />
+        </button>
       ) : <MetodoPagoBadge metodo={r.metodo_pago} />,
       align: 'center', width: '130px',
     },
@@ -267,6 +302,45 @@ export default function HistorialVentasPage() {
 
       <AbonoModal destino={abono} empresaId={empresaId} onClose={() => setAbono(null)} />
       <DevolucionModal destino={devolucion} empresaId={empresaId} onClose={() => setDevolucion(null)} />
+
+      {/* Cambiar forma de pago (queda en la bitácora con el motivo) */}
+      <Modal open={cambioPago !== null} onClose={() => setCambioPago(null)} title="Cambiar forma de pago" size="sm">
+        {cambioPago && (
+          <>
+            <p className="text-sm text-[#5F6B7A] mb-4">
+              Factura <strong className="text-[var(--cs)]">{formatoNumeroFactura(cambioPago.numero_factura)}</strong> · {formatCurrency(cambioPago.total)}
+              <span className="block mt-1">Actual: <MetodoPagoBadge metodo={cambioPago.metodo_pago} /></span>
+            </p>
+            <label className="block text-xs font-semibold text-[#5F6B7A] uppercase tracking-wide mb-1.5">Nueva forma de pago</label>
+            <div className="grid grid-cols-2 gap-2 mb-4">
+              {(Object.keys(metodoPagoInfo) as MetodoPago[]).map(m => {
+                const { icon: Icon, label } = metodoPagoInfo[m]
+                return (
+                  <button key={m} type="button" onClick={() => setNuevoMetodo(m)}
+                    className={cn('flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-semibold transition',
+                      nuevoMetodo === m ? 'border-[var(--cp)] bg-[var(--cp)]/5 text-[var(--cp)]' : 'border-gray-200 text-[#5F6B7A] hover:border-gray-300')}>
+                    <Icon size={14} /> {label}
+                  </button>
+                )
+              })}
+            </div>
+            {(nuevoMetodo === 'tarjeta' || nuevoMetodo === 'transferencia') && (
+              <CuentaSelect empresaId={empresaId} value={cuentaId} onChange={setCuentaId} className="mb-4"
+                uso={nuevoMetodo === 'tarjeta' ? 'cuenta_tarjeta_id' : 'cuenta_transferencia_id'} label="Cuenta donde cae el pago" />
+            )}
+            <label className="block text-xs font-semibold text-[#5F6B7A] uppercase tracking-wide mb-1.5">Motivo *</label>
+            <textarea rows={2} value={motivoPago} onChange={e => setMotivoPago(e.target.value)} placeholder="El cliente pagó por transferencia…"
+              className="w-full mb-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-[var(--cs)] resize-none focus:outline-none focus:ring-2 focus:ring-[var(--cp)]/30" />
+            <p className="text-xs text-[#5F6B7A] mb-4">El cambio queda registrado en la bitácora con tu usuario y el motivo. Si la caja de ese día ya se cerró, su cierre no cambia.</p>
+            {pagoError && <p className="mb-4 text-sm text-red-600 whitespace-pre-line">{pagoError}</p>}
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setCambioPago(null)}>Volver</Button>
+              <Button loading={cambiarPago.isPending} disabled={motivoPago.trim().length < 3 || nuevoMetodo === cambioPago.metodo_pago}
+                onClick={() => cambiarPago.mutate()}>Guardar</Button>
+            </div>
+          </>
+        )}
+      </Modal>
 
       {/* Confirmar cancelar */}
       <Modal open={cancelarId !== null} onClose={() => setCancelarId(null)} title="Cancelar venta" size="sm">

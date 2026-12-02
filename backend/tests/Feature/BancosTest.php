@@ -70,6 +70,41 @@ class BancosTest extends TestCase
         $this->assertEquals(1000, $this->saldo($c));                                     // anula venta y comisión
     }
 
+    public function test_cambiar_forma_de_pago_de_una_venta_rehace_el_banco_y_queda_en_bitacora(): void
+    {
+        $c = $this->cuenta(['comision_pos_pct' => 3]);
+        $v = $this->vender(['metodo_pago' => 'efectivo']);
+        $this->assertEquals(1000, $this->saldo($c));
+
+        // El motivo es obligatorio
+        $this->patchJson("/api/ventas/{$v['id']}/metodo-pago", ['metodo_pago' => 'transferencia', 'cuenta_bancaria_id' => $c])->assertStatus(422);
+
+        // Efectivo → transferencia: entra al banco
+        $this->patchJson("/api/ventas/{$v['id']}/metodo-pago", ['metodo_pago' => 'transferencia', 'cuenta_bancaria_id' => $c, 'motivo' => 'Pagó por transferencia'])
+            ->assertOk()->assertJsonPath('data.metodo_pago', 'transferencia');
+        $this->assertEquals(2000, $this->saldo($c));
+
+        // Transferencia → tarjeta: se anula el movimiento anterior y se cobra la comisión POS
+        $this->patchJson("/api/ventas/{$v['id']}/metodo-pago", ['metodo_pago' => 'tarjeta', 'cuenta_bancaria_id' => $c, 'motivo' => 'Era tarjeta'])->assertOk();
+        $this->assertEquals(1970, $this->saldo($c));
+
+        // De vuelta a efectivo: sale del banco
+        $this->patchJson("/api/ventas/{$v['id']}/metodo-pago", ['metodo_pago' => 'efectivo', 'motivo' => 'Corrección'])->assertOk();
+        $this->assertEquals(1000, $this->saldo($c));
+        $this->patchJson("/api/ventas/{$v['id']}/metodo-pago", ['metodo_pago' => 'efectivo', 'motivo' => 'Igual'])->assertStatus(422);
+
+        // Cada cambio deja una fila con el motivo y los valores anteriores/nuevos
+        $filas = DB::table('bitacora')->where('entidad_tipo', 'Venta')->where('entidad_id', $v['id'])->where('accion', 'editar')->orderBy('id')->get();
+        $this->assertCount(3, $filas);
+        $this->assertStringContainsString('Efectivo → Transferencia. Motivo: Pagó por transferencia', $filas[0]->descripcion);
+        $this->assertEquals('Efectivo', json_decode($filas[0]->valores_anteriores, true)['metodo_pago']);
+
+        // Ventas al crédito no se cambian
+        $cli = DB::table('clientes')->insertGetId(['empresa_id' => $this->empresaId, 'nombre' => 'Cliente', 'activo' => true]);
+        $cr = $this->vender(['condicion' => 'credito', 'cliente_id' => $cli, 'dias_credito' => 30]);
+        $this->patchJson("/api/ventas/{$cr['id']}/metodo-pago", ['metodo_pago' => 'transferencia', 'motivo' => 'x x x'])->assertStatus(422);
+    }
+
     public function test_compras_pagos_y_pago_de_tarjeta_salen_del_banco(): void
     {
         $c = $this->cuenta();
