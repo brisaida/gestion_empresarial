@@ -3,6 +3,12 @@
 Lo que cambió en el sistema, de lo más reciente a lo más antiguo.
 Cada versión se publica en producción al subirla a `main` (Railway despliega solo).
 
+## Sin publicar
+
+- **Apartados en las cuentas bancarias** (Bancos → franja **Apartado / Disponible** de cada cuenta): montos fijos que se separan del saldo, como reserva, aguinaldo o compra de mercadería. Todas las tarjetas muestran el total apartado y el **disponible** (saldo menos apartados); al tocar la franja se agregan, editan o quitan. No son movimientos: no cambian el saldo del banco ni la conciliación. Crear, editar o quitar un apartado queda en la **Bitácora**.
+- **Reporte de bancos** (Bancos → **Reporte**), con el formato de la hoja de bancos: por cada cuenta, el remanente al inicio del período, los movimientos (fecha, descripción, detalle, ingresos, egresos, saldo y la referencia en observaciones) y el saldo en bancos; debajo, el disponible y los apartados de la cuenta; al final, la **distribución de disponible en bancos** (disponible por banco, apartados y total en bancos, separados por lempiras y dólares). Se elige **qué ver**: un banco en particular (su hoja de movimientos y apartados), el **consolidado** (resumen por banco con remanente, ingresos, egresos, saldo, apartados y disponible, más la distribución) o todo junto; y el período (por defecto el mes actual). Se **exporta a Excel** o se imprime/guarda en PDF.
+- Las cuentas bancarias tienen un campo opcional para el **número de cuenta completo**, que aparece en el reporte (si no se llena, se muestran los últimos 4 dígitos).
+
 ## Publicado el 1 dic
 
 - **Cambiar la forma de pago de una venta** (Historial de ventas → clic en el método de pago): para corregir una factura de contado que se marcó con el método equivocado (p. ej. efectivo cuando fue transferencia). Pide el motivo y, si aplica, la cuenta bancaria; rehace el movimiento en bancos (y la comisión POS si es tarjeta). Cada cambio queda en la **Bitácora** con usuario, fecha, método anterior y nuevo, y el motivo. No aplica a ventas al crédito ni canceladas; el cierre de una caja ya cerrada no cambia.
