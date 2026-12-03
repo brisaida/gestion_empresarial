@@ -48,6 +48,7 @@ class BitacoraService
         \App\Models\CuentaBancaria::class  => ['finanzas', 'Cuenta bancaria'],
         \App\Models\MovimientoBanco::class => ['finanzas', 'Movimiento bancario'],
         \App\Models\CategoriaBanco::class  => ['finanzas', 'Categoría de banco'],
+        \App\Models\ApartadoBanco::class   => ['finanzas', 'Apartado de banco'],
     ];
 
     /** Campos que nunca se registran (ruido o calculados por el sistema). */

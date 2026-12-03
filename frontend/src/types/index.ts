@@ -315,6 +315,7 @@ export interface CuentaBancaria {
   nombre: string
   tipo: 'corriente' | 'ahorro'
   ultimos4: string
+  numero: string | null
   moneda: Moneda
   etiqueta: string
   saldo_inicial: number
@@ -322,6 +323,55 @@ export interface CuentaBancaria {
   comision_pos_pct: number | null
   activo: boolean
   saldo: number
+  apartados: ApartadoBanco[]
+  total_apartado: number
+  disponible: number
+}
+
+/** Monto fijo que la empresa separa del saldo de una cuenta (reserva, aguinaldo…). */
+export interface ApartadoBanco {
+  id: number
+  nombre: string
+  monto: number
+  nota: string | null
+}
+
+export interface ReporteBancoMovimiento {
+  id: number
+  fecha: string
+  descripcion: string
+  origen: string
+  categoria: string | null
+  referencia: string | null
+  ingreso: number
+  egreso: number
+  saldo: number
+}
+
+export interface ReporteBancoCuenta {
+  id: number
+  banco: string
+  nombre: string
+  ultimos4: string
+  numero: string | null
+  moneda: Moneda
+  etiqueta: string
+  remanente: number
+  movimientos: ReporteBancoMovimiento[]
+  ingresos: number
+  egresos: number
+  saldo: number
+  apartados: ApartadoBanco[]
+  total_apartado: number
+  disponible: number
+}
+
+/** Reporte de bancos de un período: hoja por cuenta + distribución del disponible. */
+export interface ReporteBancos {
+  desde: string
+  hasta: string
+  cuentas: ReporteBancoCuenta[]
+  totales: Partial<Record<Moneda, { saldo: number; apartado: number; disponible: number }>>
 }
 
 export interface MovimientoBanco {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\ApartadoBanco;
 use App\Models\CategoriaBanco;
 use App\Models\CuentaBancaria;
 use App\Models\Empresa;
@@ -19,7 +20,7 @@ class BancoController extends ApiController
     /* ── Cuentas ─────────────────────────────────────────────────── */
     public function index(Request $request): JsonResponse
     {
-        $cuentas = CuentaBancaria::where('empresa_id', $request->integer('empresa_id'))
+        $cuentas = CuentaBancaria::where('empresa_id', $request->integer('empresa_id'))->with('apartados')
             ->when(! $request->boolean('todas'), fn($q) => $q->where('activo', true))
             ->orderBy('moneda')->orderBy('banco')->orderBy('nombre')
             ->get()->map(fn($c) => $this->cuenta($c));
@@ -147,6 +148,88 @@ class BancoController extends ApiController
         return $this->success(null);
     }
 
+    /* ── Apartados: montos separados del saldo (reserva, aguinaldo…) ── */
+    public function crearApartado(Request $request, CuentaBancaria $cuenta): JsonResponse
+    {
+        $this->verificar($request, $cuenta->empresa_id);
+        $a = ApartadoBanco::create($this->validarApartado($request) + ['empresa_id' => $cuenta->empresa_id, 'cuenta_bancaria_id' => $cuenta->id]);
+        return $this->created($this->apartado($a), 'Apartado agregado.');
+    }
+
+    public function actualizarApartado(Request $request, ApartadoBanco $apartado): JsonResponse
+    {
+        $this->verificar($request, $apartado->empresa_id);
+        $apartado->update($this->validarApartado($request));
+        return $this->success($this->apartado($apartado), 'Apartado actualizado.');
+    }
+
+    public function eliminarApartado(Request $request, ApartadoBanco $apartado): JsonResponse
+    {
+        $this->verificar($request, $apartado->empresa_id);
+        $apartado->delete();
+        return $this->noContent();
+    }
+
+    /**
+     * Reporte de bancos de un período (formato de la hoja de bancos): por cada cuenta activa,
+     * el remanente al inicio, los movimientos con saldo corrido, el saldo final, sus apartados
+     * (montos actuales) y el disponible; al final, totales por moneda.
+     */
+    public function reporte(Request $request): JsonResponse
+    {
+        $datos = $request->validate([
+            'empresa_id' => ['required', 'integer'],
+            'desde'      => ['nullable', 'date'],
+            'hasta'      => ['nullable', 'date', 'after_or_equal:desde'],
+        ]);
+        $hasta = \Carbon\Carbon::parse($datos['hasta'] ?? today());
+        $desde = \Carbon\Carbon::parse($datos['desde'] ?? $hasta->copy()->startOfMonth());
+        $antes = $desde->copy()->subDay()->toDateString();
+
+        $cuentas = CuentaBancaria::where('empresa_id', $datos['empresa_id'])->where('activo', true)->with('apartados')
+            ->orderBy('moneda')->orderBy('banco')->orderBy('nombre')->get()
+            ->map(function ($c) use ($desde, $hasta, $antes) {
+                $remanente = $c->saldo($antes);
+                $saldo = $remanente;
+                $movs = $c->movimientos()->with('categoria:id,nombre')->where('anulado', false)
+                    ->whereDate('fecha', '>=', $desde->toDateString())->whereDate('fecha', '<=', $hasta->toDateString())
+                    ->orderBy('fecha')->orderBy('id')->get()
+                    ->map(function ($m) use (&$saldo) {
+                        $entrada = $m->tipo === 'entrada';
+                        $saldo += $entrada ? (float) $m->monto : -(float) $m->monto;
+                        return [
+                            'id' => $m->id, 'fecha' => $m->fecha->toDateString(), 'descripcion' => $m->descripcion,
+                            'origen' => $m->origen, 'categoria' => $m->categoria?->nombre, 'referencia' => $m->referencia,
+                            'ingreso' => $entrada ? (float) $m->monto : 0.0, 'egreso' => $entrada ? 0.0 : (float) $m->monto,
+                            'saldo' => round($saldo, 2),
+                        ];
+                    });
+                $apartados = $c->apartados->map(fn($a) => $this->apartado($a))->values();
+                $apartado  = round($apartados->sum('monto'), 2);
+                $saldo     = round($saldo, 2);
+
+                return [
+                    'id' => $c->id, 'banco' => $c->banco, 'nombre' => $c->nombre, 'ultimos4' => $c->ultimos4, 'numero' => $c->numero,
+                    'moneda' => $c->moneda, 'etiqueta' => $c->etiqueta(),
+                    'remanente' => $remanente, 'movimientos' => $movs->values(),
+                    'ingresos' => round($movs->sum('ingreso'), 2), 'egresos' => round($movs->sum('egreso'), 2),
+                    'saldo' => $saldo, 'apartados' => $apartados, 'total_apartado' => $apartado,
+                    'disponible' => round($saldo - $apartado, 2),
+                ];
+            });
+
+        $totales = $cuentas->groupBy('moneda')->map(fn($g) => [
+            'saldo'      => round($g->sum('saldo'), 2),
+            'apartado'   => round($g->sum('total_apartado'), 2),
+            'disponible' => round($g->sum('disponible'), 2),
+        ]);
+
+        return $this->success([
+            'desde' => $desde->toDateString(), 'hasta' => $hasta->toDateString(),
+            'cuentas' => $cuentas->values(), 'totales' => $totales,
+        ]);
+    }
+
     /* ── Configuración: cuentas por defecto y categorías ──────────── */
     public function configuracion(Request $request): JsonResponse
     {
@@ -241,6 +324,7 @@ class BancoController extends ApiController
             'nombre'              => ['required', 'string', 'max:100'],
             'tipo'                => ['required', 'in:corriente,ahorro'],
             'ultimos4'            => ['required', 'digits:4'],
+            'numero'              => ['nullable', 'string', 'max:40'],
             'moneda'              => ['required', 'in:' . implode(',', BancoService::MONEDAS)],
             'saldo_inicial'       => ['nullable', 'numeric'],
             'fecha_saldo_inicial' => ['nullable', 'date'],
@@ -251,14 +335,32 @@ class BancoController extends ApiController
         return $d;
     }
 
+    private function validarApartado(Request $request): array
+    {
+        return $request->validate([
+            'nombre' => ['required', 'string', 'max:100'],
+            'monto'  => ['required', 'numeric', 'min:0', 'max:999999999999'],
+            'nota'   => ['nullable', 'string', 'max:255'],
+        ]);
+    }
+
+    private function apartado(ApartadoBanco $a): array
+    {
+        return ['id' => $a->id, 'nombre' => $a->nombre, 'monto' => (float) $a->monto, 'nota' => $a->nota];
+    }
+
     private function cuenta(CuentaBancaria $c): array
     {
+        $saldo    = $c->saldo();
+        $apartado = round((float) $c->apartados->sum('monto'), 2);
         return [
-            'id' => $c->id, 'banco' => $c->banco, 'nombre' => $c->nombre, 'tipo' => $c->tipo, 'ultimos4' => $c->ultimos4,
+            'id' => $c->id, 'banco' => $c->banco, 'nombre' => $c->nombre, 'tipo' => $c->tipo, 'ultimos4' => $c->ultimos4, 'numero' => $c->numero,
             'moneda' => $c->moneda, 'etiqueta' => $c->etiqueta(), 'saldo_inicial' => (float) $c->saldo_inicial,
             'fecha_saldo_inicial' => $c->fecha_saldo_inicial?->toDateString(),
             'comision_pos_pct' => $c->comision_pos_pct !== null ? (float) $c->comision_pos_pct : null,
-            'activo' => (bool) $c->activo, 'saldo' => $c->saldo(),
+            'activo' => (bool) $c->activo, 'saldo' => $saldo,
+            'apartados' => $c->apartados->map(fn($a) => $this->apartado($a))->values(),
+            'total_apartado' => $apartado, 'disponible' => round($saldo - $apartado, 2),
         ];
     }
 }

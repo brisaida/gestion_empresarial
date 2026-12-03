@@ -183,4 +183,52 @@ class BancosTest extends TestCase
         $rol->update(['modulos' => ['ventas', 'finanzas']]);
         $this->getJson("/api/cuentas-por-cobrar?empresa_id={$this->empresaId}")->assertOk();
     }
+
+    public function test_apartados_restan_del_disponible_sin_tocar_el_saldo_y_quedan_en_bitacora(): void
+    {
+        $c = $this->cuenta(['saldo_inicial' => 65175.10]);
+        $a = $this->postJson("/api/cuentas-bancarias/{$c}/apartados", ['nombre' => 'Reserva', 'monto' => 15000])->assertCreated()->json('data.id');
+        $this->postJson("/api/cuentas-bancarias/{$c}/apartados", ['nombre' => 'Reserva aguinaldo', 'monto' => 7000])->assertCreated();
+        $this->postJson("/api/cuentas-bancarias/{$c}/apartados", ['nombre' => '', 'monto' => -1])->assertStatus(422);
+
+        $cuenta = collect($this->getJson("/api/cuentas-bancarias?empresa_id={$this->empresaId}")->json('data.cuentas'))->firstWhere('id', $c);
+        $this->assertEquals(65175.10, $cuenta['saldo']);
+        $this->assertEquals(22000, $cuenta['total_apartado']);
+        $this->assertEquals(43175.10, $cuenta['disponible']);
+        $this->assertCount(2, $cuenta['apartados']);
+
+        $this->putJson("/api/apartados-banco/{$a}", ['nombre' => 'Reserva', 'monto' => 20000])->assertOk();
+        $this->deleteJson("/api/apartados-banco/{$a}")->assertOk();
+        $this->assertEquals(58175.10, collect($this->getJson("/api/cuentas-bancarias?empresa_id={$this->empresaId}")->json('data.cuentas'))->firstWhere('id', $c)['disponible']);
+
+        $this->assertEquals(4, DB::table('bitacora')->where('entidad_tipo', 'ApartadoBanco')->count());
+    }
+
+    public function test_reporte_de_bancos_del_periodo_con_remanente_apartados_y_totales(): void
+    {
+        $bac = $this->cuenta(['saldo_inicial' => 81280.97, 'numero' => '730123459088']);
+        $occ = $this->cuenta(['banco' => 'Occidente', 'ultimos4' => '8908', 'saldo_inicial' => 31522]);
+        $this->cuenta(['banco' => 'BAC', 'nombre' => 'Dólares', 'ultimos4' => '5555', 'moneda' => 'USD', 'saldo_inicial' => 100]);
+        $this->postJson("/api/cuentas-bancarias/{$occ}/apartados", ['nombre' => 'Reserva Occidente', 'monto' => 20000])->assertCreated();
+        $mov = fn($tipo, $monto, $fecha, $desc) => $this->postJson("/api/cuentas-bancarias/{$bac}/movimientos",
+            ['tipo' => $tipo, 'monto' => $monto, 'fecha' => $fecha, 'descripcion' => $desc, 'referencia' => '746059751'])->assertOk();
+        $mov('entrada', 1000, '2026-11-20', 'Venta de noviembre');                 // antes del período: va al remanente
+        $mov('entrada', 3600, '2026-12-01', 'Venta de spots 3083');
+        $mov('salida', 19695.17, '2026-12-02', 'Cuota local #12');
+
+        $r = $this->getJson("/api/bancos/reporte?empresa_id={$this->empresaId}&desde=2026-12-01&hasta=2026-12-02")->assertOk()->json('data');
+        $c = collect($r['cuentas'])->firstWhere('id', $bac);
+        $this->assertEquals('730123459088', $c['numero']);
+        $this->assertEquals(82280.97, $c['remanente']);
+        $this->assertCount(2, $c['movimientos']);
+        $this->assertEquals('746059751', $c['movimientos'][0]['referencia']);
+        $this->assertEquals(85880.97, $c['movimientos'][0]['saldo']);
+        $this->assertEquals([3600, 19695.17, 66185.8], [$c['ingresos'], $c['egresos'], $c['saldo']]);
+        $this->assertEquals(11522, collect($r['cuentas'])->firstWhere('id', $occ)['disponible']);
+        $this->assertEquals(['saldo' => 97707.8, 'apartado' => 20000, 'disponible' => 77707.8], $r['totales']['HNL']);
+        $this->assertEquals(100, $r['totales']['USD']['saldo']);
+
+        $sinFechas = $this->getJson("/api/bancos/reporte?empresa_id={$this->empresaId}")->assertOk()->json('data');
+        $this->assertEquals(today()->startOfMonth()->toDateString(), $sinFechas['desde']);
+    }
 }

@@ -180,6 +180,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('bancos/configuracion',                  [BancoController::class, 'guardarConfiguracion']);
         Route::post('bancos/categorias',                    [BancoController::class, 'guardarCategoria']);
         Route::put('bancos/categorias/{categoria}',         [BancoController::class, 'guardarCategoria']);
+        Route::get('bancos/reporte',                        [BancoController::class, 'reporte']);
+        Route::post('cuentas-bancarias/{cuenta}/apartados', [BancoController::class, 'crearApartado']);
+        Route::put('apartados-banco/{apartado}',            [BancoController::class, 'actualizarApartado']);
+        Route::delete('apartados-banco/{apartado}',         [BancoController::class, 'eliminarApartado']);
         Route::post('bancos/transferencias',                [BancoController::class, 'transferencia']);
         Route::get('cuentas-bancarias',                     [BancoController::class, 'index']);
         Route::post('cuentas-bancarias',                    [BancoController::class, 'store']);

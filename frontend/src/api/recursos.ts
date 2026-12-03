@@ -8,7 +8,7 @@ import type {
   MetodoPagoCompra, PagoCompra, ResumenCxP, EstadoCuentaProveedor, NuevoPagoCompra,
   DevolucionVenta, DevolucionCompra, NuevaDevolucion,
   TarjetaCredito, MovimientoTarjeta, RequisicionConTarjeta,
-  CuentaBancaria, MovimientoBanco, CategoriaBanco, DefectosBanco, TarjetaResumen, Moneda,
+  CuentaBancaria, ApartadoBanco, ReporteBancos, MovimientoBanco, CategoriaBanco, DefectosBanco, TarjetaResumen, Moneda,
   Bitacora,
 } from '@/types'
 
@@ -324,6 +324,11 @@ export const bancosApi = {
   movimiento:    (id: number, data: unknown) => client.post(`/cuentas-bancarias/${id}/movimientos`, data),
   depositoCaja:  (id: number, data: unknown) => client.post(`/cuentas-bancarias/${id}/deposito-caja`, data),
   transferir:    (data: unknown) => client.post('/bancos/transferencias', data),
+  reporte:       (empresa_id: number, desde?: string, hasta?: string) =>
+    client.get<ApiResponse<ReporteBancos>>('/bancos/reporte', { params: { empresa_id, desde, hasta } }),
+  crearApartado: (cuentaId: number, data: unknown) => client.post<ApiResponse<ApartadoBanco>>(`/cuentas-bancarias/${cuentaId}/apartados`, data),
+  actualizarApartado: (id: number, data: unknown) => client.put<ApiResponse<ApartadoBanco>>(`/apartados-banco/${id}`, data),
+  eliminarApartado:   (id: number) => client.delete(`/apartados-banco/${id}`),
   anular:        (movId: number) => client.post(`/movimientos-banco/${movId}/anular`),
   conciliar:     (movId: number, conciliado: boolean) => client.post(`/movimientos-banco/${movId}/conciliar`, { conciliado }),
   configuracion: (empresa_id: number) =>

@@ -1,21 +1,16 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Landmark, Plus, Pencil, ListOrdered, ArrowLeftRight, PiggyBank, Settings2, Ban, Loader2, CheckSquare, Square, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
+import { Landmark, Plus, Pencil, ListOrdered, ArrowLeftRight, PiggyBank, Settings2, Ban, Loader2, CheckSquare, Square, ArrowDownLeft, ArrowUpRight, Lock, FileText, FileSpreadsheet, Printer, Trash2, X } from 'lucide-react'
 import { useAuth } from '@/stores/authStore'
-import { bancosApi } from '@/api/recursos'
+import { bancosApi, empresaApi } from '@/api/recursos'
+import { ORIGEN_BANCO, detalleMovimiento, diaAnterior, exportarReporteBancos, fechaLarga, partesReporte, periodoTexto, printReporteBancos, tituloCuenta, type VistaReporte } from '@/lib/reporteBancos'
 import Button from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
 import Input from '@/components/ui/Input'
 import Badge from '@/components/ui/Badge'
 import { useToast } from '@/components/ui/Toast'
 import { formatDate, getAxiosError, todayISO, cn } from '@/lib/utils'
-import type { CategoriaBanco, CuentaBancaria, Moneda } from '@/types'
-
-const ORIGEN: Record<string, string> = {
-  venta: 'Venta', abono: 'Abono de cliente', compra: 'Compra', pago_proveedor: 'Pago a proveedor', pago_tarjeta: 'Pago de tarjeta',
-  devolucion_venta: 'Devolución a cliente', devolucion_compra: 'Reembolso de proveedor', comision_pos: 'Comisión POS',
-  deposito_caja: 'Depósito de caja', transferencia: 'Transferencia', manual: 'Manual',
-}
+import type { ApartadoBanco, CategoriaBanco, CuentaBancaria, Moneda } from '@/types'
 
 const fmt = (v: number, moneda: Moneda = 'HNL') =>
   new Intl.NumberFormat('es-HN', { style: 'currency', currency: moneda }).format(v)
@@ -23,7 +18,7 @@ const fmt = (v: number, moneda: Moneda = 'HNL') =>
 const inputCls = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-[var(--cs)] bg-white focus:outline-none focus:ring-2 focus:ring-[var(--cp)]/30 focus:border-[var(--cp)]'
 const labelCls = 'block text-xs font-medium text-gray-600 mb-1'
 
-type Accion = { tipo: 'editar'; cuenta: CuentaBancaria | null } | { tipo: 'movs' | 'manual' | 'deposito'; cuenta: CuentaBancaria } | { tipo: 'transferencia' | 'config' }
+type Accion = { tipo: 'editar'; cuenta: CuentaBancaria | null } | { tipo: 'movs' | 'manual' | 'deposito' | 'apartados'; cuenta: CuentaBancaria } | { tipo: 'transferencia' | 'config' | 'reporte' }
 
 export default function BancosPage() {
   const { state } = useAuth()
@@ -41,16 +36,17 @@ export default function BancosPage() {
 
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="min-w-0 lg:flex-1">
           <h1 className="text-xl font-bold text-[var(--cs)]">Bancos</h1>
-          <p className="text-sm text-[#5F6B7A]">Cuentas de la empresa y sus movimientos. Lo que se cobra o paga por banco en ventas, compras y pagos se registra solo.</p>
+          <p className="text-sm text-[#5F6B7A] max-w-2xl">Cuentas de la empresa y sus movimientos. Lo que se cobra o paga por banco en ventas, compras y pagos se registra solo.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0">
           <label className="inline-flex items-center gap-2 text-sm text-[#5F6B7A] cursor-pointer select-none mr-1">
             <input type="checkbox" checked={todas} onChange={e => setTodas(e.target.checked)} className="rounded accent-[var(--cp)]" />
             Ver desactivadas
           </label>
+          <Button variant="secondary" icon={<FileText size={15} />} disabled={cuentas.length === 0} onClick={() => setAccion({ tipo: 'reporte' })}>Reporte</Button>
           <Button variant="secondary" icon={<Settings2 size={15} />} onClick={() => setAccion({ tipo: 'config' })}>Configuración</Button>
           <Button variant="secondary" icon={<ArrowLeftRight size={15} />} disabled={cuentas.filter(c => c.activo).length < 2} onClick={() => setAccion({ tipo: 'transferencia' })}>Transferir</Button>
           <Button icon={<Plus size={15} />} onClick={() => setAccion({ tipo: 'editar', cuenta: null })}>Nueva cuenta</Button>
@@ -59,12 +55,21 @@ export default function BancosPage() {
 
       {Object.keys(data?.totales ?? {}).length > 0 && (
         <div className="flex flex-wrap gap-3">
-          {Object.entries(data!.totales).map(([m, v]) => (
-            <div key={m} className="bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-3">
-              <p className="text-[11px] font-semibold text-[#5F6B7A] uppercase tracking-wide">Total en {m === 'HNL' ? 'lempiras' : 'dólares'}</p>
-              <p className="text-xl font-bold text-[var(--cs)]">{fmt(v ?? 0, m as Moneda)}</p>
-            </div>
-          ))}
+          {Object.entries(data!.totales).map(([m, v]) => {
+            const activas = cuentas.filter(c => c.activo && c.moneda === m)
+            const apartado = activas.reduce((t, c) => t + c.total_apartado, 0)
+            return (
+              <div key={m} className="bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-3">
+                <p className="text-[11px] font-semibold text-[#5F6B7A] uppercase tracking-wide">Total en {m === 'HNL' ? 'lempiras' : 'dólares'}</p>
+                <p className="text-xl font-bold text-[var(--cs)]">{fmt(v ?? 0, m as Moneda)}</p>
+                {apartado > 0 && (
+                  <p className="text-xs text-[#5F6B7A]">
+                    Disponible <strong className="text-[var(--cs)]">{fmt((v ?? 0) - apartado, m as Moneda)}</strong> · apartado {fmt(apartado, m as Moneda)}
+                  </p>
+                )}
+              </div>
+            )
+          })}
         </div>
       )}
 
@@ -87,7 +92,7 @@ export default function BancosPage() {
                   </div>
                   <div className="min-w-0">
                     <p className="font-bold text-[var(--cs)] truncate">{c.banco} · {c.nombre}</p>
-                    <p className="text-sm text-[#5F6B7A]"><span className="font-mono">•••• {c.ultimos4}</span> · {c.tipo === 'ahorro' ? 'Ahorro' : 'Cheques'}</p>
+                    <p className="text-sm text-[#5F6B7A] truncate"><span className="font-mono">•••• {c.ultimos4}</span> · {c.tipo === 'ahorro' ? 'Ahorro' : 'Cheques'}{c.comision_pos_pct ? ` · POS ${c.comision_pos_pct}%` : ''}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
@@ -99,8 +104,22 @@ export default function BancosPage() {
               <div>
                 <p className="text-[11px] font-semibold text-[#5F6B7A] uppercase tracking-wide">Saldo según el sistema</p>
                 <p className={cn('text-2xl font-bold', c.saldo < 0 ? 'text-red-600' : 'text-[var(--cs)]')}>{fmt(c.saldo, c.moneda)}</p>
-                {c.comision_pos_pct ? <p className="text-xs text-[#5F6B7A]">Comisión POS {c.comision_pos_pct}%</p> : null}
               </div>
+              <button type="button" onClick={() => setAccion({ tipo: 'apartados', cuenta: c })} title="Ver o editar los apartados"
+                className="group grid grid-cols-2 divide-x divide-gray-200 rounded-lg bg-[#F4F7FA] text-left hover:bg-[#EDF1F6] transition-colors">
+                <div className="px-3 py-2 min-w-0">
+                  <p className="text-[11px] font-semibold text-[#5F6B7A] uppercase tracking-wide flex items-center gap-1">
+                    <Lock size={11} /> Apartado <Pencil size={10} className="opacity-0 group-hover:opacity-100 transition-opacity" />
+                  </p>
+                  <p className="font-semibold text-[var(--cs)] tabular-nums">{c.total_apartado > 0 ? fmt(c.total_apartado, c.moneda) : '—'}</p>
+                  <p className="text-[11px] text-[#5F6B7A] truncate">{c.apartados.length ? c.apartados.map(a => a.nombre).join(' · ') : 'Sin apartados'}</p>
+                </div>
+                <div className="px-3 py-2 min-w-0">
+                  <p className="text-[11px] font-semibold text-[#5F6B7A] uppercase tracking-wide">Disponible</p>
+                  <p className={cn('font-bold tabular-nums', c.disponible < 0 ? 'text-red-600' : 'text-emerald-700')}>{fmt(c.disponible, c.moneda)}</p>
+                  <p className="text-[11px] text-[#5F6B7A] truncate">{c.disponible < 0 ? 'Apartado mayor que el saldo' : 'Libre para usar'}</p>
+                </div>
+              </button>
               <div className="flex flex-wrap gap-2 pt-2 border-t border-gray-100 mt-auto">
                 <Button size="sm" variant="secondary" icon={<ListOrdered size={14} />} onClick={() => setAccion({ tipo: 'movs', cuenta: c })}>Movimientos</Button>
                 <Button size="sm" icon={<Plus size={14} />} disabled={!c.activo} onClick={() => setAccion({ tipo: 'manual', cuenta: c })}>Movimiento</Button>
@@ -127,6 +146,12 @@ export default function BancosPage() {
       </Modal>
       <Modal open={accion?.tipo === 'config'} onClose={cerrar} title="Configuración de bancos" size="lg">
         {accion?.tipo === 'config' && <Configuracion empresaId={empresaId} cuentas={cuentas.filter(c => c.activo && c.moneda === 'HNL')} onClose={cerrar} />}
+      </Modal>
+      <Modal open={accion?.tipo === 'apartados'} onClose={cerrar} title={accion?.tipo === 'apartados' ? `Apartados · ${accion.cuenta.etiqueta}` : ''} size="md">
+        {accion?.tipo === 'apartados' && <Apartados key={accion.cuenta.id} cuenta={cuentas.find(c => c.id === accion.cuenta.id) ?? accion.cuenta} />}
+      </Modal>
+      <Modal open={accion?.tipo === 'reporte'} onClose={cerrar} title="Reporte de bancos" size="xl">
+        {accion?.tipo === 'reporte' && <Reporte empresaId={empresaId} />}
       </Modal>
       <Modal open={accion?.tipo === 'movs'} onClose={cerrar} title={accion?.tipo === 'movs' ? `Movimientos · ${accion.cuenta.etiqueta}` : ''} size="xl">
         {accion?.tipo === 'movs' && <Movimientos key={accion.cuenta.id} cuenta={accion.cuenta} />}
@@ -160,7 +185,7 @@ function FormCuenta({ cuenta, empresaId, onClose }: { cuenta: CuentaBancaria | n
   const refrescar = useRefrescar()
   const toast = useToast()
   const [f, setF] = useState({
-    banco: cuenta?.banco ?? '', nombre: cuenta?.nombre ?? '', tipo: cuenta?.tipo ?? 'corriente', ultimos4: cuenta?.ultimos4 ?? '',
+    banco: cuenta?.banco ?? '', nombre: cuenta?.nombre ?? '', tipo: cuenta?.tipo ?? 'corriente', ultimos4: cuenta?.ultimos4 ?? '', numero: cuenta?.numero ?? '',
     moneda: cuenta?.moneda ?? 'HNL', saldo_inicial: cuenta ? String(cuenta.saldo_inicial) : '', fecha_saldo_inicial: cuenta?.fecha_saldo_inicial ?? todayISO(),
     comision_pos_pct: cuenta?.comision_pos_pct != null ? String(cuenta.comision_pos_pct) : '', activo: cuenta?.activo ?? true,
   })
@@ -168,7 +193,7 @@ function FormCuenta({ cuenta, empresaId, onClose }: { cuenta: CuentaBancaria | n
   const guardar = useMutation({
     mutationFn: () => {
       const d = {
-        ...f, empresa_id: empresaId, banco: f.banco.trim(), nombre: f.nombre.trim(),
+        ...f, empresa_id: empresaId, banco: f.banco.trim(), nombre: f.nombre.trim(), numero: f.numero.trim() || null,
         saldo_inicial: f.saldo_inicial ? Number(f.saldo_inicial) : 0, comision_pos_pct: f.comision_pos_pct ? Number(f.comision_pos_pct) : null,
       }
       return cuenta ? bancosApi.actualizar(cuenta.id, d) : bancosApi.crear(d)
@@ -182,6 +207,12 @@ function FormCuenta({ cuenta, empresaId, onClose }: { cuenta: CuentaBancaria | n
         <Input label="Banco *" value={f.banco} placeholder="BAC, Ficohsa, Atlántida…" onChange={e => setF({ ...f, banco: e.target.value })} />
         <Input label="Nombre de la cuenta *" value={f.nombre} placeholder="Operativa, Planilla…" onChange={e => setF({ ...f, nombre: e.target.value })} />
         <Input label="Últimos 4 dígitos *" value={f.ultimos4} maxLength={4} inputMode="numeric" onChange={e => setF({ ...f, ultimos4: e.target.value.replace(/\D/g, '').slice(0, 4) })} />
+        <Input label="Número de cuenta completo" value={f.numero} placeholder="Opcional · sale en el reporte" maxLength={40}
+          onChange={e => {
+            const numero = e.target.value
+            const digitos = numero.replace(/\D/g, '')
+            setF({ ...f, numero, ultimos4: digitos.length >= 4 ? digitos.slice(-4) : f.ultimos4 })
+          }} />
         <div>
           <label className={labelCls}>Tipo</label>
           <select value={f.tipo} onChange={e => setF({ ...f, tipo: e.target.value as 'corriente' | 'ahorro' })} className={inputCls}>
@@ -333,6 +364,277 @@ function FormTransferencia({ cuentas, onClose }: { cuentas: CuentaBancaria[]; on
       {tasa && <p className="text-xs text-[#5F6B7A]">Tipo de cambio: L {tasa.toFixed(4)} por dólar.</p>}
       <Pie error={error} cargando={guardar.isPending} onClose={onClose} texto="Transferir" />
     </form>
+  )
+}
+
+function Apartados({ cuenta }: { cuenta: CuentaBancaria }) {
+  const refrescar = useRefrescar()
+  const qc = useQueryClient()
+  const vacio = { nombre: '', monto: '', nota: '' }
+  const [editando, setEditando] = useState<ApartadoBanco | null>(null)
+  const [f, setF] = useState(vacio)
+  const [error, setError] = useState('')
+  const listo = () => { refrescar(); qc.invalidateQueries({ queryKey: ['banco-reporte'] }); setEditando(null); setF(vacio); setError('') }
+
+  const guardar = useMutation({
+    mutationFn: () => {
+      const d = { nombre: f.nombre.trim(), monto: Number(f.monto), nota: f.nota.trim() || null }
+      return editando ? bancosApi.actualizarApartado(editando.id, d) : bancosApi.crearApartado(cuenta.id, d)
+    },
+    onSuccess: listo,
+    onError: err => setError(getAxiosError(err)),
+  })
+  const eliminar = useMutation({
+    mutationFn: (id: number) => bancosApi.eliminarApartado(id),
+    onSuccess: listo,
+    onError: err => setError(getAxiosError(err)),
+  })
+  const editar = (a: ApartadoBanco) => { setEditando(a); setF({ nombre: a.nombre, monto: String(a.monto), nota: a.nota ?? '' }); setError('') }
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-[#5F6B7A]">
+        Montos que la empresa separa del saldo de esta cuenta (reserva, aguinaldo, compra de mercadería…). No son movimientos: no cambian el saldo del banco, solo el <strong>disponible</strong>.
+      </p>
+      <div className="rounded-xl border border-gray-100 divide-y divide-gray-100 text-sm">
+        <div className="flex justify-between px-4 py-2.5"><span className="text-[#5F6B7A]">Saldo según el sistema</span><span className="font-semibold tabular-nums">{fmt(cuenta.saldo, cuenta.moneda)}</span></div>
+        {cuenta.apartados.map(a => (
+          <div key={a.id} className={cn('flex items-center justify-between gap-2 px-4 py-2', editando?.id === a.id && 'bg-amber-50')}>
+            <div className="min-w-0">
+              <p className="font-medium text-[var(--cs)] truncate flex items-center gap-1.5"><Lock size={12} className="text-[#5F6B7A]" />{a.nombre}</p>
+              {a.nota && <p className="text-[11px] text-[#5F6B7A] truncate">{a.nota}</p>}
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <span className="tabular-nums text-[#5F6B7A] mr-1">− {fmt(a.monto, cuenta.moneda)}</span>
+              <button type="button" onClick={() => editar(a)} title="Editar" className="p-1.5 rounded text-gray-400 hover:text-[var(--cp)] hover:bg-gray-100"><Pencil size={13} /></button>
+              <button type="button" title="Quitar" disabled={eliminar.isPending}
+                onClick={() => { if (confirm(`¿Quitar el apartado "${a.nombre}"? El monto vuelve al disponible.`)) eliminar.mutate(a.id) }}
+                className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Trash2 size={13} /></button>
+            </div>
+          </div>
+        ))}
+        <div className="flex justify-between px-4 py-2.5 font-bold">
+          <span className="text-[var(--cs)]">Disponible</span>
+          <span className={cn('tabular-nums', cuenta.disponible < 0 ? 'text-red-600' : 'text-emerald-700')}>{fmt(cuenta.disponible, cuenta.moneda)}</span>
+        </div>
+      </div>
+      {cuenta.disponible < 0 && (
+        <p className="text-xs text-red-600 bg-red-50 px-3 py-2 rounded-lg">Los apartados suman más que el saldo de la cuenta: el disponible queda negativo.</p>
+      )}
+
+      <form onSubmit={e => { e.preventDefault(); guardar.mutate() }} className="space-y-3 pt-3 border-t border-gray-100">
+        <div className="flex items-center justify-between">
+          <p className="text-sm font-bold text-[var(--cs)]">{editando ? `Editar "${editando.nombre}"` : 'Nuevo apartado'}</p>
+          {editando && <button type="button" onClick={() => { setEditando(null); setF(vacio) }} className="text-xs text-[#5F6B7A] hover:text-[var(--cs)] inline-flex items-center gap-1"><X size={12} /> Cancelar edición</button>}
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Input label="Nombre *" value={f.nombre} placeholder="Reserva, Aguinaldo, Lámparas…" onChange={e => setF({ ...f, nombre: e.target.value })} />
+          <Input label={`Monto (${cuenta.moneda}) *`} type="number" step="0.01" min="0" value={f.monto} onChange={e => setF({ ...f, monto: e.target.value })} />
+          <div className="col-span-2"><Input label="Nota" value={f.nota} placeholder="Opcional" onChange={e => setF({ ...f, nota: e.target.value })} /></div>
+        </div>
+        {error && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg whitespace-pre-line">{error}</p>}
+        <div className="flex justify-end">
+          <Button type="submit" icon={editando ? undefined : <Plus size={14} />} loading={guardar.isPending} disabled={!f.nombre.trim() || f.monto === ''}>
+            {editando ? 'Guardar cambios' : 'Agregar apartado'}
+          </Button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+function Reporte({ empresaId }: { empresaId: number }) {
+  const { state } = useAuth()
+  const toast = useToast()
+  const hoy = todayISO()
+  const [desde, setDesde] = useState(hoy.slice(0, 8) + '01')
+  const [hasta, setHasta] = useState(hoy)
+  const [generando, setGenerando] = useState<'' | 'excel' | 'pdf'>('')
+  const [vista, setVista] = useState<VistaReporte>('consolidado')
+  const { data: r, isLoading } = useQuery({
+    queryKey: ['banco-reporte', empresaId, desde, hasta],
+    queryFn:  () => bancosApi.reporte(empresaId, desde || undefined, hasta || undefined).then(x => x.data.data),
+    enabled:  empresaId > 0 && !!desde && !!hasta && desde <= hasta,
+  })
+  const monedas = (['HNL', 'USD'] as Moneda[]).filter(m => r?.totales[m])
+  const partes = r ? partesReporte(r, vista) : null
+
+  const generar = async (tipo: 'excel' | 'pdf') => {
+    if (!r) return
+    setGenerando(tipo)
+    try {
+      const [emp, logo] = await Promise.all([
+        empresaApi.get(empresaId).then(x => x.data.data).catch(() => ({ nombre: state.empresaActiva?.nombre ?? 'Empresa' })),
+        tipo === 'pdf' ? empresaApi.logoBase64(empresaId).then(x => x.data.data.logo_base64 ?? undefined).catch(() => undefined) : undefined,
+      ])
+      if (tipo === 'excel') await exportarReporteBancos(r, vista, emp)
+      else printReporteBancos(r, vista, emp, logo)
+    } catch {
+      toast.error('No se pudo generar el reporte.')
+    } finally {
+      setGenerando('')
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <select value={String(vista)} onChange={e => setVista(e.target.value === 'todo' || e.target.value === 'consolidado' ? e.target.value : Number(e.target.value))}
+            className="rounded-lg border border-gray-200 px-2 py-1.5 font-semibold text-[var(--cs)] bg-white">
+            <option value="consolidado">Consolidado (todos los bancos)</option>
+            {(r?.cuentas ?? []).map(c => <option key={c.id} value={c.id}>{c.banco} · {c.nombre}{c.moneda === 'USD' ? ' (USD)' : ''}</option>)}
+            <option value="todo">Todo: cada banco + consolidado</option>
+          </select>
+          <span className="text-[#5F6B7A]">del</span>
+          <input type="date" value={desde} max={hasta || hoy} onChange={e => setDesde(e.target.value)} className="rounded-lg border border-gray-200 px-2 py-1.5" />
+          <span className="text-[#5F6B7A]">al</span>
+          <input type="date" value={hasta} min={desde} max={hoy} onChange={e => setHasta(e.target.value)} className="rounded-lg border border-gray-200 px-2 py-1.5" />
+        </div>
+        <div className="flex gap-2">
+          <Button variant="secondary" icon={<Printer size={15} />} loading={generando === 'pdf'} disabled={!r?.cuentas.length} onClick={() => generar('pdf')}>Imprimir / PDF</Button>
+          <Button icon={<FileSpreadsheet size={15} />} loading={generando === 'excel'} disabled={!r?.cuentas.length} onClick={() => generar('excel')}>Exportar Excel</Button>
+        </div>
+      </div>
+
+      {isLoading || !r || !partes ? (
+        <div className="flex justify-center py-10"><Loader2 className="animate-spin text-[var(--cp)]" /></div>
+      ) : r.cuentas.length === 0 ? (
+        <p className="text-sm text-[#5F6B7A] text-center py-8">No hay cuentas activas.</p>
+      ) : (
+        <>
+          {partes.cuentas.map(c => (
+            <div key={c.id} className="space-y-2">
+              <div className="overflow-x-auto rounded-xl border border-gray-100">
+                <div className="flex flex-wrap justify-between gap-2 px-4 py-2 text-sm text-white font-semibold" style={{ background: 'var(--cs)' }}>
+                  <span>{tituloCuenta(c)}{c.moneda === 'USD' ? ' (USD)' : ''}</span>
+                  <span className="uppercase">{periodoTexto(r.desde, r.hasta)}</span>
+                </div>
+                <table className="w-full text-sm">
+                  <thead className="bg-[#F4F7FA] text-[11px] uppercase tracking-wide text-[#5F6B7A]">
+                    <tr>
+                      <th className="text-left px-3 py-2 font-semibold w-24">Fecha</th>
+                      <th className="text-left px-3 py-2 font-semibold">Descripción</th>
+                      <th className="text-left px-3 py-2 font-semibold">Detalle</th>
+                      <th className="text-right px-3 py-2 font-semibold">Ingresos</th>
+                      <th className="text-right px-3 py-2 font-semibold">Egresos</th>
+                      <th className="text-right px-3 py-2 font-semibold">Total</th>
+                      <th className="text-left px-3 py-2 font-semibold">Observaciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    <tr className="italic text-[#5F6B7A]">
+                      <td className="px-3 py-1.5" />
+                      <td className="px-3 py-1.5">Remanente al {fechaLarga(diaAnterior(r.desde))}</td>
+                      <td />
+                      <td className="px-3 py-1.5 text-right tabular-nums">{fmt(c.remanente, c.moneda)}</td>
+                      <td />
+                      <td className="px-3 py-1.5 text-right tabular-nums">{fmt(c.remanente, c.moneda)}</td>
+                      <td />
+                    </tr>
+                    {c.movimientos.map(m => (
+                      <tr key={m.id}>
+                        <td className="px-3 py-1.5 whitespace-nowrap">{formatDate(m.fecha)}</td>
+                        <td className="px-3 py-1.5">{m.descripcion}</td>
+                        <td className="px-3 py-1.5 text-[#5F6B7A]">{detalleMovimiento(m)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums text-emerald-700">{m.ingreso ? fmt(m.ingreso, c.moneda) : ''}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums text-red-600">{m.egreso ? fmt(m.egreso, c.moneda) : ''}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{fmt(m.saldo, c.moneda)}</td>
+                        <td className="px-3 py-1.5 font-mono text-xs text-[#5F6B7A]">{m.referencia}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="text-white font-bold" style={{ background: 'var(--cs)' }}>
+                    <tr>
+                      <td className="px-3 py-2" colSpan={3}>Saldo en bancos</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{fmt(c.remanente + c.ingresos, c.moneda)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{fmt(c.egresos, c.moneda)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{fmt(c.saldo, c.moneda)}</td>
+                      <td />
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              {c.apartados.length > 0 && (
+                <div className="ml-auto w-full sm:w-80 rounded-lg overflow-hidden border border-amber-200 text-sm font-semibold">
+                  <div className="flex justify-between px-3 py-1.5 bg-amber-50 text-emerald-700"><span>Disponible</span><span className="tabular-nums">{fmt(c.disponible, c.moneda)}</span></div>
+                  {c.apartados.map(a => (
+                    <div key={a.id} className="flex justify-between px-3 py-1.5 bg-amber-50 border-t border-amber-100"><span>{a.nombre}</span><span className="tabular-nums">{fmt(a.monto, c.moneda)}</span></div>
+                  ))}
+                  <div className="flex justify-between px-3 py-1.5 bg-amber-200/70"><span>Total</span><span className="tabular-nums">{fmt(c.saldo, c.moneda)}</span></div>
+                </div>
+              )}
+            </div>
+          ))}
+
+          {partes.consolidado && monedas.map(m => {
+            const t = r.totales[m]!
+            const cs = r.cuentas.filter(c => c.moneda === m)
+            const aps = cs.flatMap(c => c.apartados.map(a => ({ ...a, banco: c.banco })))
+            const suma = (k: 'remanente' | 'ingresos' | 'egresos') => cs.reduce((x, c) => x + c[k], 0)
+            return (
+              <div key={m} className="space-y-4">
+              <div className="overflow-x-auto rounded-xl border border-gray-100">
+                <div className="flex flex-wrap justify-between gap-2 px-4 py-2 text-sm text-white font-semibold" style={{ background: 'var(--cs)' }}>
+                  <span>Consolidado de bancos{m === 'USD' ? ' (dólares)' : ''}</span>
+                  <span className="uppercase">{periodoTexto(r.desde, r.hasta)}</span>
+                </div>
+                <table className="w-full text-sm">
+                  <thead className="bg-[#F4F7FA] text-[11px] uppercase tracking-wide text-[#5F6B7A]">
+                    <tr>
+                      <th className="text-left px-3 py-2 font-semibold">Banco</th>
+                      {['Remanente', 'Ingresos', 'Egresos', 'Saldo', 'Apartados', 'Disponible'].map(h => <th key={h} className="text-right px-3 py-2 font-semibold">{h}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {cs.map(c => (
+                      <tr key={c.id} className="hover:bg-gray-50 cursor-pointer" title="Ver solo este banco" onClick={() => setVista(c.id)}>
+                        <td className="px-3 py-1.5">
+                          <p className="font-semibold text-[var(--cs)]">{c.banco} · {c.nombre}</p>
+                          <p className="text-[11px] font-mono text-[#5F6B7A]">{c.numero || `•••• ${c.ultimos4}`}</p>
+                        </td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{fmt(c.remanente, m)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums text-emerald-700">{fmt(c.ingresos, m)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums text-red-600">{fmt(c.egresos, m)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{fmt(c.saldo, m)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums text-[#5F6B7A]">{fmt(c.total_apartado, m)}</td>
+                        <td className={cn('px-3 py-1.5 text-right tabular-nums font-semibold', c.disponible < 0 && 'text-red-600')}>{fmt(c.disponible, m)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="text-white font-bold" style={{ background: 'var(--cs)' }}>
+                    <tr>
+                      <td className="px-3 py-2">Total</td>
+                      {[suma('remanente'), suma('ingresos'), suma('egresos'), t.saldo, t.apartado, t.disponible].map((v, i) => <td key={i} className="px-3 py-2 text-right tabular-nums">{fmt(v, m)}</td>)}
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              <div className="mx-auto max-w-lg rounded-xl border border-gray-200 overflow-hidden text-sm">
+                <div className="px-4 py-2 text-white font-bold text-center" style={{ background: 'var(--cs)' }}>
+                  Distribución de disponible en bancos al {fechaLarga(r.hasta)}{m === 'USD' ? ' (dólares)' : ''}
+                </div>
+                <div className="px-4 py-1.5 bg-[#F4F7FA] text-[11px] font-bold uppercase text-[var(--cs)]">Disponible</div>
+                {cs.map(c => (
+                  <div key={c.id} className="flex justify-between px-4 py-1.5 border-t border-gray-100"><span>{c.banco} · {c.nombre}</span><span className="tabular-nums">{fmt(c.disponible, m)}</span></div>
+                ))}
+                <div className="flex justify-between px-4 py-1.5 bg-amber-50 font-bold border-t border-amber-100"><span>Sub total disponible</span><span className="tabular-nums">{fmt(t.disponible, m)}</span></div>
+                {aps.length > 0 && <>
+                  <div className="px-4 py-1.5 bg-[#F4F7FA] text-[11px] font-bold uppercase text-[var(--cs)]">Apartados</div>
+                  {aps.map(a => (
+                    <div key={a.id} className="flex justify-between px-4 py-1.5 border-t border-gray-100"><span>{a.nombre} · {a.banco}</span><span className="tabular-nums">{fmt(a.monto, m)}</span></div>
+                  ))}
+                  <div className="flex justify-between px-4 py-1.5 bg-amber-50 font-bold border-t border-amber-100"><span>Sub total en apartados</span><span className="tabular-nums">{fmt(t.apartado, m)}</span></div>
+                </>}
+                <div className="flex justify-between px-4 py-2 bg-amber-200/70 font-extrabold"><span>Total en bancos</span><span className="tabular-nums">{fmt(t.saldo, m)}</span></div>
+              </div>
+              </div>
+            )
+          })}
+          <p className="text-[11px] text-[#5F6B7A] text-center">Los apartados se toman con sus montos actuales. Se editan tocando la franja Apartado / Disponible de cada cuenta.</p>
+        </>
+      )}
+    </div>
   )
 }
 
@@ -500,7 +802,7 @@ function Movimientos({ cuenta }: { cuenta: CuentaBancaria }) {
                   <td className="px-3 py-2">
                     <p className={cn('text-[var(--cs)]', m.anulado && 'line-through')}>{m.descripcion}</p>
                     <p className="text-[10px] text-[#5F6B7A]">
-                      {ORIGEN[m.origen] ?? m.origen}{m.categoria ? ` · ${m.categoria}` : ''}{m.referencia ? ` · ref. ${m.referencia}` : ''}{m.usuario ? ` · ${m.usuario}` : ''}{m.anulado ? ' · ANULADO' : ''}
+                      {ORIGEN_BANCO[m.origen] ?? m.origen}{m.categoria ? ` · ${m.categoria}` : ''}{m.referencia ? ` · ref. ${m.referencia}` : ''}{m.usuario ? ` · ${m.usuario}` : ''}{m.anulado ? ' · ANULADO' : ''}
                     </p>
                   </td>
                   <td className="px-3 py-2 text-right font-medium text-emerald-600">{m.tipo === 'entrada' ? m$(m.monto) : ''}</td>
