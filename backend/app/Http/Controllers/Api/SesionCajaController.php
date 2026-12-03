@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Models\AbonoVenta;
 use App\Models\DevolucionCompra;
 use App\Models\DevolucionVenta;
+use App\Models\Gasto;
 use App\Models\PagoCompra;
 use App\Models\PagoTarjeta;
 use App\Models\MovimientoBanco;
+use App\Models\MovimientoCaja;
 use App\Models\SesionCaja;
 use App\Models\Venta;
 use Illuminate\Http\JsonResponse;
@@ -33,7 +35,8 @@ class SesionCajaController extends ApiController
         return response()->json([
             'success' => true,
             'data'    => array_merge($this->formatSesion($sesion), [
-                'resumen' => $this->calcularResumen($sesion),
+                'resumen'     => $this->calcularResumen($sesion),
+                'movimientos' => $this->movimientosEfectivo($sesion),
             ]),
         ]);
     }
@@ -71,6 +74,7 @@ class SesionCajaController extends ApiController
     /* ── Cerrar sesión ── */
     public function cerrar(Request $request, SesionCaja $sesion): JsonResponse
     {
+        abort_unless($request->user()->tienePermiso($sesion->empresa_id, 'ventas'), 404);
         if ($sesion->estado !== 'abierta') {
             return $this->error('Esta sesión ya está cerrada.', 422);
         }
@@ -101,6 +105,9 @@ class SesionCajaController extends ApiController
             'total_reembolsos_proveedores' => $resumen['reembolsos']['proveedores'],
             'total_pagos_tarjetas'         => $resumen['pagos_tarjetas'],
             'total_depositos_banco'        => $resumen['depositos_banco'],
+            'total_gastos'                 => $resumen['gastos'],
+            'total_retiros'                => $resumen['retiros'],
+            'total_entradas'               => $resumen['entradas'],
             'estado'             => 'cerrada',
             'fecha_cierre'       => now(),
             'observaciones'      => $validated['observaciones'] ?? null,
@@ -133,15 +140,40 @@ class SesionCajaController extends ApiController
     /* ── Detalle de sesión cerrada ── */
     public function show(SesionCaja $sesion): JsonResponse
     {
+        abort_unless(request()->user()->tienePermiso($sesion->empresa_id, 'ventas|finanzas'), 404);
         $sesion->load('usuario');
         $data = $this->formatSesion($sesion);
         if ($sesion->estado === 'abierta') {
             $data['resumen'] = $this->calcularResumen($sesion);
         }
+        $data['movimientos'] = $this->movimientosEfectivo($sesion);
         return response()->json(['success' => true, 'data' => $data]);
     }
 
     /* ── Helpers ── */
+
+    /** Gastos de caja, retiros y entradas de la sesión, del más reciente al más antiguo. */
+    public static function movimientosEfectivo(SesionCaja $sesion): array
+    {
+        $gastos = Gasto::with(['categoria:id,nombre', 'usuario:id,nombre', 'proveedor:id,nombre'])
+            ->where('sesion_caja_id', $sesion->id)->get()
+            ->map(fn($g) => [
+                'clase' => 'gasto', 'id' => $g->id, 'tipo' => 'salida', 'concepto' => 'gasto',
+                'monto' => (float) $g->total, 'numero' => $g->numero, 'categoria' => $g->categoria?->nombre,
+                'descripcion' => $g->descripcion . ($g->pagadoA() ? " · {$g->pagadoA()}" : ''),
+                'anulado' => (bool) $g->anulado, 'motivo_anulacion' => $g->motivo_anulacion,
+                'usuario' => $g->usuario?->nombre, 'creado' => $g->created_at?->toDateTimeString(),
+            ]);
+        $movs = MovimientoCaja::with('usuario:id,nombre')->where('sesion_caja_id', $sesion->id)->get()
+            ->map(fn($m) => [
+                'clase' => 'movimiento', 'id' => $m->id, 'tipo' => $m->tipo, 'concepto' => $m->concepto,
+                'monto' => (float) $m->monto, 'numero' => null, 'categoria' => null, 'descripcion' => $m->descripcion,
+                'anulado' => (bool) $m->anulado, 'motivo_anulacion' => $m->motivo_anulacion,
+                'usuario' => $m->usuario?->nombre, 'creado' => $m->created_at?->toDateTimeString(),
+            ]);
+        return $gastos->concat($movs)->sortByDesc('creado')->values()->all();
+    }
+
     private function calcularResumen(SesionCaja $sesion): array
     {
         $enSesion = fn($q) => $q->where('created_at', '>=', $sesion->fecha_apertura)
@@ -195,6 +227,15 @@ class SesionCajaController extends ApiController
         $reembProveedores = (float) DevolucionCompra::where('empresa_id', $sesion->empresa_id)
             ->where('desde_caja', true)->tap($enSesion)->sum('reembolsado');
 
+        // Gastos pagados con efectivo de esta caja
+        $gastos = (float) Gasto::where('sesion_caja_id', $sesion->id)->where('anulado', false)->sum('total');
+
+        // Retiros y entradas de efectivo que no son gasto
+        $movCaja  = MovimientoCaja::where('sesion_caja_id', $sesion->id)->where('anulado', false)
+            ->selectRaw('tipo, SUM(monto) as total')->groupBy('tipo')->pluck('total', 'tipo');
+        $retiros  = (float) ($movCaja['salida'] ?? 0);
+        $entradas = (float) ($movCaja['entrada'] ?? 0);
+
         $por_metodo = [
             'efectivo'      => (float) ($ventas['efectivo']->total      ?? 0),
             'tarjeta'       => (float) ($ventas['tarjeta']->total       ?? 0),
@@ -226,8 +267,11 @@ class SesionCajaController extends ApiController
             'reembolsos'        => ['clientes' => round($reembClientes, 2), 'proveedores' => round($reembProveedores, 2)],
             'pagos_tarjetas'    => round($pagosTarjetas, 2),
             'depositos_banco'   => round($depositos, 2),
+            'gastos'            => round($gastos, 2),
+            'retiros'           => round($retiros, 2),
+            'entradas'          => round($entradas, 2),
             'efectivo_esperado' => (float) $sesion->monto_inicial + $por_metodo['efectivo'] + $abonosPorMetodo['efectivo']
-                - $pagosProvTotal - $reembClientes + $reembProveedores - $pagosTarjetas - $depositos,
+                - $pagosProvTotal - $reembClientes + $reembProveedores - $pagosTarjetas - $depositos - $gastos - $retiros + $entradas,
         ];
     }
 
@@ -254,6 +298,9 @@ class SesionCajaController extends ApiController
             'total_reembolsos_proveedores' => $s->total_reembolsos_proveedores !== null ? (float) $s->total_reembolsos_proveedores : null,
             'total_pagos_tarjetas'         => $s->total_pagos_tarjetas !== null ? (float) $s->total_pagos_tarjetas : null,
             'total_depositos_banco'        => $s->total_depositos_banco !== null ? (float) $s->total_depositos_banco : null,
+            'total_gastos'                 => $s->total_gastos !== null ? (float) $s->total_gastos : null,
+            'total_retiros'                => $s->total_retiros !== null ? (float) $s->total_retiros : null,
+            'total_entradas'               => $s->total_entradas !== null ? (float) $s->total_entradas : null,
             'estado'              => $s->estado,
             'fecha_apertura'      => $s->fecha_apertura?->toDateTimeString(),
             'fecha_cierre'        => $s->fecha_cierre?->toDateTimeString(),

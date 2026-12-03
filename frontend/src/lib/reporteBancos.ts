@@ -10,7 +10,7 @@ import { coloresDocumento, type PrintEmpresa } from './printVenta'
 export const ORIGEN_BANCO: Record<string, string> = {
   venta: 'Venta', abono: 'Abono de cliente', compra: 'Compra', pago_proveedor: 'Pago a proveedor', pago_tarjeta: 'Pago de tarjeta',
   devolucion_venta: 'Devolución a cliente', devolucion_compra: 'Reembolso de proveedor', comision_pos: 'Comisión POS',
-  deposito_caja: 'Depósito de caja', transferencia: 'Transferencia', manual: 'Manual',
+  deposito_caja: 'Depósito de caja', transferencia: 'Transferencia', gasto: 'Gasto', manual: 'Manual',
 }
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']

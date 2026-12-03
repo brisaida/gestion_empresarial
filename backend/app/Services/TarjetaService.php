@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CargoTarjeta;
 use App\Models\Compra;
 use App\Models\DevolucionCompra;
+use App\Models\Gasto;
 use App\Models\PagoCompra;
 use App\Models\PagoTarjeta;
 use App\Models\Requisicion;
@@ -171,6 +172,28 @@ class TarjetaService
         ]);
     }
 
+    /* ── Gastos pagados con tarjeta ───────────────────────────────── */
+    public function cargarGasto(Gasto $g, int $usuarioId): void
+    {
+        if ($g->metodo_pago !== self::METODO || ! $g->tarjeta_credito_id) return;
+        $g->loadMissing('categoria', 'proveedor');
+        CargoTarjeta::create([
+            'empresa_id'         => $g->empresa_id,
+            'tarjeta_credito_id' => $g->tarjeta_credito_id,
+            'usuario_id'         => $usuarioId,
+            'fecha'              => $g->fecha->toDateString(),
+            'monto'              => round((float) $g->total, 2),
+            'descripcion'        => mb_substr("Gasto {$g->numero} · " . ($g->categoria?->nombre ?? 'Gasto') . ($g->pagadoA() ? " · {$g->pagadoA()}" : ''), 0, 255),
+            'origen'             => 'gasto',
+            'gasto_id'           => $g->id,
+        ]);
+    }
+
+    public function anularPorGasto(Gasto $g): void
+    {
+        CargoTarjeta::where('gasto_id', $g->id)->where('anulado', false)->update(['anulado' => true]);
+    }
+
     /* ── Pagos al banco y cargos manuales ─────────────────────────── */
     public function registrarPago(TarjetaCredito $t, array $datos, int $usuarioId): PagoTarjeta
     {
@@ -214,7 +237,7 @@ class TarjetaService
     {
         if ($c->anulado) throw new DomainException('El cargo ya está anulado.');
         if ($c->origen !== 'manual') {
-            throw new DomainException('Este cargo viene de una requisición, compra o pago; corrígelo desde ese documento.');
+            throw new DomainException('Este cargo viene de una requisición, compra, pago o gasto; corrígelo desde ese documento.');
         }
         $c->update(['anulado' => true]);
     }

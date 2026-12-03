@@ -19,7 +19,7 @@ class CargoTarjeta extends Model
 
     protected $fillable = [
         'empresa_id', 'tarjeta_credito_id', 'usuario_id', 'fecha', 'monto', 'descripcion', 'origen',
-        'requisicion_id', 'compra_id', 'pago_compra_id', 'devolucion_compra_id', 'anulado',
+        'requisicion_id', 'compra_id', 'pago_compra_id', 'devolucion_compra_id', 'gasto_id', 'anulado',
     ];
 
     protected function casts(): array
@@ -40,6 +40,11 @@ class CargoTarjeta extends Model
     public function requisicion()
     {
         return $this->belongsTo(Requisicion::class);
+    }
+
+    public function gasto()
+    {
+        return $this->belongsTo(Gasto::class);
     }
 
     public function compra()

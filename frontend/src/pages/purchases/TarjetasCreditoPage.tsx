@@ -13,7 +13,7 @@ import CuentaSelect from '@/components/tarjetas/CuentaSelect'
 import type { TarjetaCredito } from '@/types'
 
 const ORIGEN: Record<string, string> = {
-  requisicion: 'Requisición', compra: 'Compra', pago_proveedor: 'Pago a proveedor', devolucion: 'Devolución', manual: 'Manual',
+  requisicion: 'Requisición', compra: 'Compra', pago_proveedor: 'Pago a proveedor', devolucion: 'Devolución', gasto: 'Gasto', manual: 'Manual',
 }
 
 export default function TarjetasCreditoPage() {

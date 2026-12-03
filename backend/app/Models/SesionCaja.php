@@ -16,7 +16,7 @@ class SesionCaja extends Model
         'total_transferencia', 'total_mixto', 'cantidad_ventas',
         'estado', 'fecha_apertura', 'fecha_cierre', 'observaciones',
         'total_credito', 'total_abonos', 'total_abonos_efectivo', 'total_pagos_proveedores',
-        'total_reembolsos_clientes', 'total_reembolsos_proveedores',
+        'total_reembolsos_clientes', 'total_reembolsos_proveedores', 'total_gastos', 'total_retiros', 'total_entradas',
         'total_pagos_tarjetas', 'total_depositos_banco',
     ];
 

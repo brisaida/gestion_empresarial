@@ -14,7 +14,10 @@ use App\Http\Controllers\Api\CompraController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DevolucionController;
 use App\Http\Controllers\Api\ExistenciaController;
+use App\Http\Controllers\Api\GastoController;
+use App\Http\Controllers\Api\GastoFijoController;
 use App\Http\Controllers\Api\MarcaController;
+use App\Http\Controllers\Api\MovimientoCajaController;
 use App\Http\Controllers\Api\MovimientoController;
 use App\Http\Controllers\Api\ProductoController;
 use App\Http\Controllers\Api\ProveedorController;
@@ -193,10 +196,26 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('cuentas-bancarias/{cuenta}/deposito-caja', [BancoController::class, 'depositoCaja']);
         Route::post('movimientos-banco/{movimiento}/anular',    [BancoController::class, 'anular']);
         Route::post('movimientos-banco/{movimiento}/conciliar', [BancoController::class, 'conciliar']);
+
+        Route::get('gastos/resumen',               [GastoController::class, 'resumen']);
+        Route::get('gastos-fijos',                 [GastoFijoController::class, 'index']);
+        Route::post('gastos-fijos',                [GastoFijoController::class, 'store']);
+        Route::put('gastos-fijos/{gastoFijo}',     [GastoFijoController::class, 'update']);
+        Route::apiResource('gastos', GastoController::class)->only(['index', 'store', 'show', 'update']);
+        Route::post('gastos/{gasto}/anular',       [GastoController::class, 'anular']);
+        Route::post('gastos/{gasto}/adjunto',      [GastoController::class, 'adjunto']);
+        Route::get('categorias-gasto',             [GastoController::class, 'categorias']);
+        Route::post('categorias-gasto',            [GastoController::class, 'guardarCategoria']);
+        Route::put('categorias-gasto/{categoria}', [GastoController::class, 'guardarCategoria']);
     });
 
     // Cobrar abonos lo puede hacer quien vende o quien lleva finanzas; pagar a proveedores, quien compra o finanzas
     Route::middleware('permiso:ventas|finanzas')->group(function () {
+        Route::get('opciones/categorias-gasto',        [MovimientoCajaController::class, 'categorias']);
+        Route::post('caja/{sesion}/gastos',            [MovimientoCajaController::class, 'gasto']);
+        Route::post('caja/{sesion}/movimientos',       [MovimientoCajaController::class, 'movimiento']);
+        Route::post('caja/gastos/{gasto}/anular',      [MovimientoCajaController::class, 'anularGasto']);
+        Route::post('movimientos-caja/{movimiento}/anular', [MovimientoCajaController::class, 'anularMovimiento']);
         Route::post('ventas/{venta}/abonos',                [CuentasPorCobrarController::class, 'abonar']);
         Route::post('cuentas-por-cobrar/clientes/{cliente}/abonos', [CuentasPorCobrarController::class, 'abonarCliente']);
     });

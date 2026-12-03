@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Landmark, Plus, Pencil, ListOrdered, ArrowLeftRight, PiggyBank, Settings2, Ban, Loader2, CheckSquare, Square, ArrowDownLeft, ArrowUpRight, Lock, FileText, FileSpreadsheet, Printer, Trash2, X } from 'lucide-react'
@@ -287,6 +288,12 @@ function FormManual({ cuenta, empresaId, onClose }: { cuenta: CuentaBancaria; em
         <Input label="N° de referencia" value={ref} onChange={e => setRef(e.target.value)} />
         <div className="col-span-2"><Input label="Descripción *" value={desc} onChange={e => setDesc(e.target.value)} placeholder="Planilla 2da quincena, alquiler de local…" /></div>
       </div>
+      {tipo === 'salida' && cuenta.moneda === 'HNL' && (
+        <p className="text-xs text-[#5F6B7A] bg-[#F4F7FA] border border-gray-100 rounded-lg px-3 py-2">
+          ¿Es un gasto (alquiler, luz, planilla, honorarios…)? Regístralo en <Link to="/gastos" className="font-semibold text-[var(--cp)] hover:underline">Finanzas → Gastos</Link>:
+          ahí se crea este mismo movimiento y además queda en los reportes de gastos. Usa la salida manual para lo que no es gasto (préstamos, retiros de socios).
+        </p>
+      )}
       <Pie error={error} cargando={guardar.isPending} onClose={onClose} texto="Registrar" />
     </form>
   )

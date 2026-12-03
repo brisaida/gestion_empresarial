@@ -9,7 +9,7 @@ import type {
   DevolucionVenta, DevolucionCompra, NuevaDevolucion,
   TarjetaCredito, MovimientoTarjeta, RequisicionConTarjeta,
   CuentaBancaria, ApartadoBanco, ReporteBancos, MovimientoBanco, CategoriaBanco, DefectosBanco, TarjetaResumen, Moneda,
-  Bitacora,
+  Bitacora, Gasto, CategoriaGasto, ResumenGastos, GastoFijo,
 } from '@/types'
 
 const list = <T>(url: string, params?: Record<string, unknown>) =>
@@ -246,12 +246,43 @@ export const reportesApi = {
   inventario:   (params: Record<string, unknown>) => client.get('/reportes/inventario', { params }),
 }
 
+// ── Gastos ────────────────────────────────────────────────────────────────
+export const gastosApi = {
+  list:      (params: Record<string, unknown>) => list<Gasto>('/gastos', params),
+  resumen:   (params: Record<string, unknown>) => client.get<ApiResponse<ResumenGastos>>('/gastos/resumen', { params }),
+  create:    (data: unknown) => client.post<ApiResponse<Gasto>>('/gastos', data),
+  update:    (id: number, data: unknown) => client.put<ApiResponse<Gasto>>(`/gastos/${id}`, data),
+  anular:    (id: number, motivo: string) => client.post<ApiResponse<Gasto>>(`/gastos/${id}/anular`, { motivo }),
+  adjunto:   (id: number, archivo: File) => {
+    const fd = new FormData(); fd.append('archivo', archivo)
+    return client.post<ApiResponse<Gasto>>(`/gastos/${id}/adjunto`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+  },
+  categorias:       (empresa_id: number, todas = false) =>
+    client.get<ApiResponse<CategoriaGasto[]>>('/categorias-gasto', { params: { empresa_id, todas: todas ? 1 : undefined } }),
+  guardarCategoria: (data: { empresa_id: number; nombre: string; activo?: boolean }, id?: number) =>
+    id ? client.put<ApiResponse<CategoriaGasto>>(`/categorias-gasto/${id}`, data) : client.post<ApiResponse<CategoriaGasto>>('/categorias-gasto', data),
+}
+
+export const gastosFijosApi = {
+  list:   (empresa_id: number, periodo?: string, todos = false) =>
+    client.get<ApiResponse<{ periodo: string; fijos: GastoFijo[]; inactivos: GastoFijo[] }>>('/gastos-fijos', { params: { empresa_id, periodo, todos: todos ? 1 : undefined } }),
+  create: (data: unknown) => client.post<ApiResponse<{ id: number }>>('/gastos-fijos', data),
+  update: (id: number, data: unknown) => client.put<ApiResponse<{ id: number }>>(`/gastos-fijos/${id}`, data),
+}
+
 // ── Sesiones de caja ──────────────────────────────────────────────────────
 export const sesionCajaApi = {
   actual:  (empresa_id: number) => client.get<ApiResponse<SesionCaja | null>>('/caja/actual', { params: { empresa_id } }),
   abrir:   (data: { empresa_id: number; monto_inicial: number }) => client.post<ApiResponse<SesionCaja>>('/caja', data),
   cerrar:  (id: number, data: { monto_cierre: number; observaciones?: string }) => client.post<ApiResponse<SesionCaja>>(`/caja/${id}/cerrar`, data),
   list:    (params: Record<string, unknown>) => list<SesionCaja>('/caja', params),
+  gasto:   (sesionId: number, data: { categoria_gasto_id: number; descripcion: string; total: number; beneficiario?: string; tipo_documento?: string; numero_documento?: string }) =>
+    client.post<ApiResponse<unknown>>(`/caja/${sesionId}/gastos`, data),
+  movimiento: (sesionId: number, data: { concepto: 'retiro' | 'fondo' | 'otro'; tipo?: 'entrada' | 'salida'; monto: number; descripcion: string }) =>
+    client.post<ApiResponse<unknown>>(`/caja/${sesionId}/movimientos`, data),
+  anularGasto:      (gastoId: number, motivo: string) => client.post(`/caja/gastos/${gastoId}/anular`, { motivo }),
+  anularMovimiento: (id: number, motivo: string) => client.post(`/movimientos-caja/${id}/anular`, { motivo }),
+  categoriasGasto:  (empresa_id: number) => client.get<ApiResponse<{ id: number; nombre: string }[]>>('/opciones/categorias-gasto', { params: { empresa_id } }),
 }
 
 // ── Ventas ─────────────────────────────────────────────────────────────────

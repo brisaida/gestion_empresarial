@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/stores/authStore'
 import { sesionCajaApi } from '@/api/recursos'
 import Button from '@/components/ui/Button'
+import EfectivoCajaPanel from './EfectivoCajaPanel'
 import { formatCurrency, getAxiosError } from '@/lib/utils'
 import type { SesionCaja } from '@/types'
 
@@ -242,6 +243,24 @@ export default function CierreCajaPage() {
                           <span className="font-medium text-red-600">− {formatCurrency(resumen.pagos_tarjetas!)}</span>
                         </div>
                       )}
+                      {(resumen.gastos ?? 0) > 0 && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-[#5F6B7A]">Gastos pagados de caja</span>
+                          <span className="font-medium text-red-600">− {formatCurrency(resumen.gastos!)}</span>
+                        </div>
+                      )}
+                      {(resumen.retiros ?? 0) > 0 && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-[#5F6B7A]">Retiros de efectivo</span>
+                          <span className="font-medium text-red-600">− {formatCurrency(resumen.retiros!)}</span>
+                        </div>
+                      )}
+                      {(resumen.entradas ?? 0) > 0 && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-[#5F6B7A]">Entradas de efectivo</span>
+                          <span className="font-medium text-emerald-600">+ {formatCurrency(resumen.entradas!)}</span>
+                        </div>
+                      )}
                       {(resumen.reembolsos?.clientes ?? 0) > 0 && (
                         <div className="flex justify-between text-sm">
                           <span className="text-[#5F6B7A]">Reembolsos a clientes</span>
@@ -264,10 +283,15 @@ export default function CierreCajaPage() {
                     <div className="pl-4 border-l border-gray-100">
                       <p className="text-xs text-[#5F6B7A] mb-1">Efectivo esperado en caja</p>
                       <p className="text-xl font-bold text-[var(--cs)]">{formatCurrency(resumen.efectivo_esperado)}</p>
-                      <p className="text-xs text-[#5F6B7A] mt-1">Fondo + ventas y abonos en efectivo − pagos a proveedores y reembolsos a clientes en efectivo. Las ventas al crédito no entran.</p>
+                      <p className="text-xs text-[#5F6B7A] mt-1">Fondo + ventas y abonos en efectivo + entradas − pagos, gastos, retiros, depósitos y reembolsos en efectivo. Las ventas al crédito no entran.</p>
                     </div>
                   </div>
                 </div>
+              )}
+
+              {resumen && (
+                <EfectivoCajaPanel empresaId={empresaId} sesionId={sesion.id}
+                  movimientos={sesion.movimientos ?? []} efectivoEsperado={resumen.efectivo_esperado} />
               )}
 
               {/* Formulario cierre */}
@@ -368,6 +392,13 @@ export default function CierreCajaPage() {
                             <p className="text-xs text-[#5F6B7A]">Crédito / abonos</p>
                             <p className="text-sm font-bold text-orange-600">{formatCurrency(s.total_credito ?? 0)}</p>
                             <p className="text-xs text-emerald-600">+{formatCurrency(s.total_abonos ?? 0)} abonos</p>
+                          </div>
+                        )}
+                        {((s.total_gastos ?? 0) > 0 || (s.total_retiros ?? 0) > 0 || (s.total_entradas ?? 0) > 0) && (
+                          <div>
+                            <p className="text-xs text-[#5F6B7A]">Gastos / retiros</p>
+                            <p className="text-sm font-bold text-red-600">−{formatCurrency((s.total_gastos ?? 0) + (s.total_retiros ?? 0))}</p>
+                            {(s.total_entradas ?? 0) > 0 && <p className="text-xs text-emerald-600">+{formatCurrency(s.total_entradas ?? 0)} entradas</p>}
                           </div>
                         )}
                         {s.estado === 'cerrada' && (

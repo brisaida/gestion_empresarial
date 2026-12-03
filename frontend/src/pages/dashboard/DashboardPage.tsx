@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import {
   Package, Truck, AlertTriangle, TrendingUp, ArrowRight,
-  TrendingDown, Boxes, ShoppingCart, BarChart2,
+  TrendingDown, Boxes, ShoppingCart, BarChart2, ReceiptText,
 } from 'lucide-react'
 import { useAuth } from '@/stores/authStore'
 import { dashboardApi, reportesApi } from '@/api/recursos'
 import { MetricCard } from '@/components/ui/Card'
 import ProductosPendientesPanel from './ProductosPendientesPanel'
 import { formatCurrency, formatDate } from '@/lib/utils'
+import type { DashboardData } from '@/types'
 import { Link } from 'react-router-dom'
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -89,6 +90,8 @@ export default function DashboardPage() {
         <h1 className="text-xl font-bold text-[var(--cs)]">Dashboard</h1>
         <p className="text-sm text-[#5F6B7A] mt-0.5">Resumen general del negocio</p>
       </div>
+
+      {data?.gastos && <FranjaGastos g={data.gastos} />}
 
       {/* ── KPIs principales ─────────────────────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -326,5 +329,29 @@ export default function DashboardPage() {
       {/* ── Productos con información pendiente ─────────────────────── */}
       <ProductosPendientesPanel empresaId={empresaId} />
     </div>
+  )
+}
+
+/** Gastos del mes y gastos fijos por registrar (solo si la empresa usa gastos). */
+function FranjaGastos({ g }: { g: NonNullable<DashboardData['gastos']> }) {
+  const alerta = g.fijos_vencidos > 0
+  const partes: string[] = []
+  if (g.fijos_vencidos > 0) partes.push(`${g.fijos_vencidos} gasto${g.fijos_vencidos !== 1 ? 's' : ''} fijo${g.fijos_vencidos !== 1 ? 's' : ''} vencido${g.fijos_vencidos !== 1 ? 's' : ''}`)
+  if (g.fijos_vence_pronto > 0) partes.push(`${g.fijos_vence_pronto} vence${g.fijos_vence_pronto !== 1 ? 'n' : ''} en los próximos días`)
+  return (
+    <Link to="/gastos"
+      className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-3 text-sm transition-colors ${
+        alerta ? 'border-amber-200 bg-amber-50 hover:border-amber-300' : 'border-gray-100 bg-white shadow-sm hover:border-[var(--cp)]/30'}`}>
+      <ReceiptText size={16} className={alerta ? 'text-amber-600' : 'text-[var(--cp)]'} />
+      <span className="text-[#5F6B7A]">Gastos del mes: <b className="text-[var(--cs)]">{formatCurrency(g.gastos_mes)}</b></span>
+      {partes.length > 0 && (
+        <span className={`flex items-center gap-1 font-semibold ${alerta ? 'text-amber-800' : 'text-[var(--cs)]'}`}>
+          <AlertTriangle size={14} /> {partes.join(' · ')}
+        </span>
+      )}
+      <span className="ml-auto text-xs font-semibold text-[var(--cp)] flex items-center gap-1">
+        {partes.length > 0 ? 'Registrar' : 'Ver gastos'} <ArrowRight size={12} />
+      </span>
+    </Link>
   )
 }

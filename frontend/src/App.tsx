@@ -23,6 +23,7 @@ import HistorialComprasPage from '@/pages/purchases/HistorialComprasPage'
 import CuentasPorPagarPage  from '@/pages/purchases/CuentasPorPagarPage'
 import TarjetasCreditoPage  from '@/pages/purchases/TarjetasCreditoPage'
 import BancosPage           from '@/pages/finanzas/BancosPage'
+import GastosPage           from '@/pages/finanzas/GastosPage'
 import CotizacionesPage        from '@/pages/quotations/CotizacionesPage'
 import HistorialCotizacionesPage from '@/pages/quotations/HistorialCotizacionesPage'
 import VentasPage               from '@/pages/sales/VentasPage'
@@ -92,6 +93,7 @@ export default function App() {
               <Route path="cuentas-por-pagar" element={<Guard perm="finanzas"><CuentasPorPagarPage /></Guard>} />
               <Route path="tarjetas-credito"  element={<Guard perm="finanzas"><TarjetasCreditoPage /></Guard>} />
               <Route path="bancos"            element={<Guard perm="finanzas"><BancosPage /></Guard>} />
+              <Route path="gastos"            element={<Guard perm="finanzas"><GastosPage /></Guard>} />
               <Route path="compras/devoluciones" element={<Guard perm="compras"><DevolucionesPage key="proveedores" tipo="proveedores" /></Guard>} />
               <Route path="requisiciones"              element={<Guard perm="compras"><RequisicionPage /></Guard>} />
               <Route path="requisiciones/historial"    element={<Guard perm="compras"><HistorialRequisicionesPage /></Guard>} />

@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\Gasto;
+use App\Models\GastoFijo;
+use App\Services\GastoFijoService;
 use App\Models\Compra;
 use App\Models\Existencia;
 use App\Models\Producto;
@@ -143,9 +146,25 @@ class DashboardController extends ApiController
             ->limit(5)
             ->get();
 
+        // Gastos del mes y gastos fijos por registrar: solo para quien tiene Finanzas
+        // y solo si la empresa usa gastos (si no, null y el dashboard no muestra nada).
+        $gastos = null;
+        if ($request->user()->tienePermiso($empresaId, 'finanzas')
+            && (Gasto::where('empresa_id', $empresaId)->exists() || GastoFijo::where('empresa_id', $empresaId)->where('activo', true)->exists())) {
+            $fijos = app(GastoFijoService::class)->estadoDelMes($empresaId, now()->format('Y-m'));
+            $gastos = [
+                'gastos_mes'         => (float) Gasto::where('empresa_id', $empresaId)->where('anulado', false)
+                    ->whereBetween('fecha', [$inicioMes, $finMes])->sum('total'),
+                'fijos_vencidos'     => $fijos->where('estado', 'vencido')->count(),
+                'fijos_vence_pronto' => $fijos->where('estado', 'vence_pronto')->count(),
+                'fijos_pendientes'   => $fijos->where('estado', '!=', 'registrado')->count(),
+            ];
+        }
+
         return response()->json([
             'success' => true,
             'data'    => [
+                'gastos'  => $gastos,
                 'resumen' => [
                     'total_productos'           => $totalProductos,
                     'total_proveedores'         => $totalProveedores,

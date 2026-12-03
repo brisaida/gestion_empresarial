@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom'
 import type React from 'react'
 import {
   LayoutDashboard, Package, Tags, Truck, Warehouse, Bookmark,
-  Users, BarChart3, ArrowLeftRight, ShoppingCart, Receipt, ClipboardList, FileText, Settings, MoveRight, AlertTriangle, TrendingUp, Star, FileDown, LockOpen, ClipboardPen, ClipboardCheck, HandCoins, Wallet, Undo2, CreditCard, Landmark, History,
+  Users, BarChart3, ArrowLeftRight, ShoppingCart, Receipt, ClipboardList, FileText, Settings, MoveRight, AlertTriangle, TrendingUp, Star, FileDown, LockOpen, ClipboardPen, ClipboardCheck, HandCoins, Wallet, Undo2, CreditCard, Landmark, History, ReceiptText,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
@@ -45,6 +45,7 @@ const nav = [
     { to: '/cuentas-por-pagar',      label: 'Cuentas por pagar',   icon: Wallet,          end: true,  permiso: 'finanzas'      },
     { to: '/tarjetas-credito',       label: 'Tarjetas de crédito', icon: CreditCard,      end: true,  permiso: 'finanzas'      },
     { to: '/bancos',                 label: 'Bancos',              icon: Landmark,        end: true,  permiso: 'finanzas'      },
+    { to: '/gastos',                 label: 'Gastos',              icon: ReceiptText,     end: true,  permiso: 'finanzas'      },
   ]},
   { group: 'Catálogos', items: [
     { to: '/productos',              label: 'Productos',           icon: Package,         end: false, permiso: 'catalogos'     },

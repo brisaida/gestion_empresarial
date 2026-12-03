@@ -21,7 +21,7 @@ class MovimientoBanco extends Model
         'empresa_id', 'cuenta_bancaria_id', 'usuario_id', 'fecha', 'tipo', 'monto', 'descripcion', 'origen',
         'referencia', 'categoria_banco_id', 'venta_id', 'abono_venta_id', 'compra_id', 'pago_compra_id',
         'pago_tarjeta_id', 'devolucion_venta_id', 'devolucion_compra_id', 'grupo', 'desde_caja',
-        'conciliado', 'conciliado_at', 'anulado',
+        'conciliado', 'conciliado_at', 'anulado', 'gasto_id',
     ];
 
     protected function casts(): array

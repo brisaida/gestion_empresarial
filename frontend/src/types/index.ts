@@ -718,6 +718,13 @@ export interface NuevoAbono {
 
 // ── Dashboard ─────────────────────────────────────────────────────────────
 export interface DashboardData {
+  /** Solo para quien tiene Finanzas y si la empresa usa gastos. */
+  gastos?: {
+    gastos_mes: number
+    fijos_vencidos: number
+    fijos_vence_pronto: number
+    fijos_pendientes: number
+  } | null
   resumen: {
     total_productos: number
     total_proveedores: number
@@ -878,6 +885,9 @@ export interface SesionCaja {
   total_pagos_proveedores?: number | null
   total_reembolsos_clientes?: number | null
   total_reembolsos_proveedores?: number | null
+  total_gastos?: number | null
+  total_retiros?: number | null
+  total_entradas?: number | null
   estado: 'abierta' | 'cerrada'
   fecha_apertura: string
   fecha_cierre?: string | null
@@ -892,8 +902,111 @@ export interface SesionCaja {
     reembolsos?: { clientes: number; proveedores: number }
     pagos_tarjetas?: number
     depositos_banco?: number
+    gastos?: number
+    retiros?: number
+    entradas?: number
     efectivo_esperado: number
   }
+  movimientos?: MovimientoEfectivoCaja[]
+}
+
+// ── Gastos ────────────────────────────────────────────────────────────────
+export type TipoDocumentoGasto = 'factura' | 'recibo' | 'sin_documento'
+
+export interface CategoriaGasto {
+  id: number
+  nombre: string
+  activo?: boolean
+}
+
+export interface Gasto {
+  id: number
+  numero: string
+  fecha: string
+  categoria_gasto_id: number
+  categoria?: string | null
+  proveedor_id: number | null
+  proveedor?: string | null
+  beneficiario: string | null
+  pagado_a: string | null
+  descripcion: string
+  tipo_documento: TipoDocumentoGasto
+  numero_documento: string | null
+  cai: string | null
+  rtn: string | null
+  subtotal: number
+  isv: number
+  total: number
+  metodo_pago: MetodoPagoCompra
+  desde_caja: boolean
+  sesion_caja_id: number | null
+  cuenta_bancaria_id: number | null
+  cuenta_bancaria?: string | null
+  tarjeta_credito_id: number | null
+  tarjeta?: string | null
+  referencia: string | null
+  adjunto_url: string | null
+  observaciones: string | null
+  anulado: boolean
+  anulado_at: string | null
+  anulado_por?: string | null
+  motivo_anulacion: string | null
+  gasto_fijo_id?: number | null
+  periodo?: string | null
+  usuario?: string | null
+  created_at: string | null
+}
+
+export type EstadoGastoFijo = 'registrado' | 'vencido' | 'vence_pronto' | 'pendiente'
+
+/** Gasto fijo con su estado en un mes (los inactivos vienen sin estado). */
+export interface GastoFijo {
+  id: number
+  nombre: string
+  categoria_gasto_id: number
+  categoria?: string | null
+  proveedor_id: number | null
+  proveedor?: string | null
+  rtn?: string | null
+  beneficiario: string | null
+  monto: number | null
+  monto_variable: boolean
+  dia_mes: number
+  metodo_pago: MetodoPagoCompra
+  cuenta_bancaria_id: number | null
+  cuenta_bancaria?: string | null
+  tarjeta_credito_id: number | null
+  tarjeta?: string | null
+  tipo_documento: TipoDocumentoGasto
+  activo: boolean
+  vence?: string
+  dias?: number
+  estado?: EstadoGastoFijo
+  gasto?: { id: number; numero: string; total: number; fecha: string } | null
+}
+
+export interface ResumenGastos {
+  total: number
+  isv: number
+  cantidad: number
+  por_categoria: { id: number; nombre: string; total: number; cantidad: number }[]
+  por_metodo: Partial<Record<MetodoPagoCompra, number>>
+}
+
+/** Gasto de caja, retiro o entrada de efectivo de una sesión. */
+export interface MovimientoEfectivoCaja {
+  clase: 'gasto' | 'movimiento'
+  id: number
+  tipo: 'entrada' | 'salida'
+  concepto: 'gasto' | 'retiro' | 'fondo' | 'otro'
+  monto: number
+  numero: string | null
+  categoria: string | null
+  descripcion: string
+  anulado: boolean
+  motivo_anulacion: string | null
+  usuario: string | null
+  creado: string | null
 }
 
 // ── API response wrappers ─────────────────────────────────────────────────

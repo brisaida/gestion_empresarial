@@ -34,6 +34,7 @@ class BitacoraService
         \App\Models\Venta::class           => ['ventas', 'Venta'],
         \App\Models\DevolucionVenta::class => ['ventas', 'Devolución de cliente'],
         \App\Models\SesionCaja::class      => ['ventas', 'Caja'],
+        \App\Models\MovimientoCaja::class  => ['ventas', 'Movimiento de caja'],
         \App\Models\Cotizacion::class      => ['cotizaciones', 'Cotización'],
         \App\Models\Compra::class          => ['compras', 'Compra'],
         \App\Models\Requisicion::class     => ['compras', 'Requisición'],
@@ -49,6 +50,9 @@ class BitacoraService
         \App\Models\MovimientoBanco::class => ['finanzas', 'Movimiento bancario'],
         \App\Models\CategoriaBanco::class  => ['finanzas', 'Categoría de banco'],
         \App\Models\ApartadoBanco::class   => ['finanzas', 'Apartado de banco'],
+        \App\Models\Gasto::class           => ['finanzas', 'Gasto'],
+        \App\Models\CategoriaGasto::class  => ['finanzas', 'Categoría de gasto'],
+        \App\Models\GastoFijo::class       => ['finanzas', 'Gasto fijo'],
     ];
 
     /** Campos que nunca se registran (ruido o calculados por el sistema). */

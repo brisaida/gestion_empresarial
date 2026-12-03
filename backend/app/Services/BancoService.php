@@ -9,6 +9,7 @@ use App\Models\CuentaBancaria;
 use App\Models\DevolucionCompra;
 use App\Models\DevolucionVenta;
 use App\Models\Empresa;
+use App\Models\Gasto;
 use App\Models\MovimientoBanco;
 use App\Models\PagoCompra;
 use App\Models\PagoTarjeta;
@@ -167,6 +168,18 @@ class BancoService
         $d->update(['cuenta_bancaria_id' => $cuenta->id]);
         $this->crear($cuenta, $usuarioId, 'entrada', (float) $d->reembolsado, $d->fecha->toDateString(),
             "Reembolso del proveedor · devolución {$d->numero}", 'devolucion_compra', ['devolucion_compra_id' => $d->id]);
+    }
+
+    public function registrarGasto(Gasto $g, ?int $cuentaId, int $usuarioId): void
+    {
+        if (! in_array($g->metodo_pago, self::PAGOS, true)) return;
+        $cuenta = $this->cuentaPara($g->empresa_id, 'cuenta_pagos_id', $cuentaId);
+        if (! $cuenta) return;
+
+        $g->update(['cuenta_bancaria_id' => $cuenta->id]);
+        $g->loadMissing('categoria', 'proveedor');
+        $desc = "Gasto {$g->numero} · " . ($g->categoria?->nombre ?? 'Gasto') . ($g->pagadoA() ? " · {$g->pagadoA()}" : '');
+        $this->crear($cuenta, $usuarioId, 'salida', (float) $g->total, $g->fecha->toDateString(), $desc, 'gasto', ['gasto_id' => $g->id], $g->referencia);
     }
 
     /** Anula los movimientos generados por un documento (cancelación o anulación). */
