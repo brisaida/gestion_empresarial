@@ -5,6 +5,10 @@ Cada versión se publica en producción al subirla a `main` (Railway despliega s
 
 ## Sin publicar
 
+- Bancos: en las cuentas sin apartados, la franja Apartado / Disponible muestra **"+ Agregar apartado"** para que se vea que ahí se agregan.
+
+## Publicado el 3 dic
+
 - **Aviso cuando un pago no queda en bancos**: al cobrar o pagar con tarjeta, transferencia, débito o cheque (ventas, abonos, compras, pagos a proveedores y de tarjetas, devoluciones), si no se elige cuenta y la empresa no tiene una cuenta por defecto, el selector se marca en amarillo y avisa que no quedará registrado en ningún banco. En ventas con pago **mixto** se avisa que no se registran en bancos. Solo aparece en empresas que tienen cuentas bancarias.
 - **Convertir cotización a venta**: ahora se elige la cuenta donde cae el pago con tarjeta o transferencia (antes solo usaba la cuenta por defecto y, sin ella, la venta no llegaba al banco).
 - **Apartados en las cuentas bancarias** (Bancos → franja **Apartado / Disponible** de cada cuenta): montos fijos que se separan del saldo, como reserva, aguinaldo o compra de mercadería. Todas las tarjetas muestran el total apartado y el **disponible** (saldo menos apartados); al tocar la franja se agregan, editan o quitan. No son movimientos: no cambian el saldo del banco ni la conciliación. Crear, editar o quitar un apartado queda en la **Bitácora**.
