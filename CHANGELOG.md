@@ -3,7 +3,7 @@
 Lo que cambió en el sistema, de lo más reciente a lo más antiguo.
 Cada versión se publica en producción al subirla a `main` (Railway despliega solo).
 
-## Sin publicar
+## Publicado el 3 dic (noche)
 
 - **Gastos** (Finanzas → Gastos): registro de los gastos de operación (alquiler, luz, combustible, honorarios…).
   - Cada gasto lleva número `GAS-`, categoría, a quién se pagó (proveedor o nombre libre) y documento: factura (con N°, CAI y RTN), recibo o sin documento. El ISV es opcional, con un botón para calcular el 15 % incluido.

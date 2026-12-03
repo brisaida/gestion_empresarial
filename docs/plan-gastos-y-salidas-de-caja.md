@@ -113,7 +113,7 @@ Requests en `app/Http/Requests/` y `GastoResource`, `MovimientoCajaResource`. Ag
 
 ## Fases (cada una se puede revisar en local)
 
-> Estado 4 dic: fases 1–4 hechas (sin commit). Queda la fase 5 (pulido).
+> Estado 3 dic: fases 1–4 publicadas. Queda la fase 5 (pulido).
 
 1. **Base de datos y servicio de gastos**: migraciones, modelos, `GastoService`, enlace a banco y tarjeta, rutas de `/gastos` y sus pruebas
 2. **Caja**: `movimientos_caja`, gastos desde caja, el resumen y el cierre, la UI en `CierreCajaPage`
