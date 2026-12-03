@@ -112,7 +112,9 @@ export default function BancosPage() {
                     <Lock size={11} /> Apartado <Pencil size={10} className="opacity-0 group-hover:opacity-100 transition-opacity" />
                   </p>
                   <p className="font-semibold text-[var(--cs)] tabular-nums">{c.total_apartado > 0 ? fmt(c.total_apartado, c.moneda) : '—'}</p>
-                  <p className="text-[11px] text-[#5F6B7A] truncate">{c.apartados.length ? c.apartados.map(a => a.nombre).join(' · ') : 'Sin apartados'}</p>
+                  {c.apartados.length
+                    ? <p className="text-[11px] text-[#5F6B7A] truncate">{c.apartados.map(a => a.nombre).join(' · ')}</p>
+                    : <p className="text-[11px] font-semibold text-[var(--cp)] truncate group-hover:underline">+ Agregar apartado</p>}
                 </div>
                 <div className="px-3 py-2 min-w-0">
                   <p className="text-[11px] font-semibold text-[#5F6B7A] uppercase tracking-wide">Disponible</p>
