@@ -6,7 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/stores/authStore'
 import { ventasApi, clientesApi, bodegasApi, productosApi, empresaApi, sesionCajaApi } from '@/api/recursos'
 import { printVenta } from '@/lib/printVenta'
-import CuentaSelect from '@/components/tarjetas/CuentaSelect'
+import CuentaSelect, { AvisoMixtoSinBanco } from '@/components/tarjetas/CuentaSelect'
 import type { Venta } from '@/types'
 import Button from '@/components/ui/Button'
 import CantidadInput from '@/components/ui/CantidadInput'
@@ -542,6 +542,7 @@ export default function VentasPage() {
               <CuentaSelect empresaId={empresaId} value={cuentaId} onChange={setCuentaId} className="sm:col-start-2 md:col-start-3"
                 uso={metodoPago === 'tarjeta' ? 'cuenta_tarjeta_id' : 'cuenta_transferencia_id'} label="Cuenta donde cae el pago" />
             )}
+            {!esCredito && metodoPago === 'mixto' && <AvisoMixtoSinBanco empresaId={empresaId} className="sm:col-start-2 md:col-start-3" />}
 
             {/* Crédito: vencimiento y cupo del cliente */}
             {esCredito && (

@@ -211,7 +211,7 @@ export const cotizacionesApi = {
   cambiarEstado:    (id: number, estado: string) => client.post<ApiResponse<Cotizacion>>(`/cotizaciones/${id}/estado`, { estado }),
   autorizar:        (id: number, pin: string) => client.post<ApiResponse<Cotizacion>>(`/cotizaciones/${id}/autorizar`, { pin }),
   firma:            (id: number) => client.get<ApiResponse<DatosFirma | null>>(`/cotizaciones/${id}/firma`),
-  convertir:        (id: number, data: { bodega_id: number; fecha_venta?: string; metodo_pago?: MetodoPago; condicion?: CondicionVenta; dias_credito?: number | null }) =>
+  convertir:        (id: number, data: { bodega_id: number; fecha_venta?: string; metodo_pago?: MetodoPago; condicion?: CondicionVenta; dias_credito?: number | null; cuenta_bancaria_id?: number | null }) =>
     client.post<ApiResponse<Venta>>(`/cotizaciones/${id}/convertir`, data),
   siguienteNumero:  (empresaId: number) =>
     client.get<ApiResponse<{ numero_cotizacion: string }>>('/cotizaciones/siguiente-numero', { params: { empresa_id: empresaId } }),

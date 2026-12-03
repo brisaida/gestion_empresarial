@@ -231,4 +231,25 @@ class BancosTest extends TestCase
         $sinFechas = $this->getJson("/api/bancos/reporte?empresa_id={$this->empresaId}")->assertOk()->json('data');
         $this->assertEquals(today()->startOfMonth()->toDateString(), $sinFechas['desde']);
     }
+
+    public function test_venta_desde_cotizacion_cae_en_la_cuenta_elegida(): void
+    {
+        $c = $this->cuenta(['comision_pos_pct' => 3]);
+        $cotizar = function () {
+            $cot = \App\Models\Cotizacion::create([
+                'empresa_id' => $this->empresaId, 'usuario_id' => $this->admin->id, 'numero_cotizacion' => 'COT-' . uniqid(),
+                'fecha_cotizacion' => today(), 'subtotal' => 1000, 'descuento' => 0, 'impuesto' => 0, 'total' => 1000, 'estado' => 'aprobada',
+            ]);
+            \App\Models\DetalleCotizacion::create(['cotizacion_id' => $cot->id, 'producto_id' => $this->producto->id, 'descripcion' => 'Panel', 'cantidad' => 10, 'precio_unitario' => 100, 'subtotal' => 1000]);
+            return $cot->id;
+        };
+
+        // Sin cuenta elegida ni cuenta por defecto: no pasa por bancos
+        $this->postJson('/api/cotizaciones/' . $cotizar() . '/convertir', ['bodega_id' => $this->bodegaId, 'metodo_pago' => 'tarjeta'])->assertSuccessful();
+        $this->assertEquals(1000, $this->saldo($c));
+
+        // Con la cuenta elegida: entra el total y se cobra la comisión POS
+        $this->postJson('/api/cotizaciones/' . $cotizar() . '/convertir', ['bodega_id' => $this->bodegaId, 'metodo_pago' => 'tarjeta', 'cuenta_bancaria_id' => $c])->assertSuccessful();
+        $this->assertEquals(1970, $this->saldo($c));
+    }
 }

@@ -256,6 +256,7 @@ class CotizacionController extends ApiController
             'metodo_pago' => ['nullable', 'string', 'in:efectivo,tarjeta,transferencia,mixto'],
             'condicion'   => ['nullable', 'string', 'in:contado,credito'],
             'dias_credito' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'cuenta_bancaria_id' => ['nullable', 'integer'],
         ]);
 
         $cotizacion->load('detalles');
@@ -310,7 +311,7 @@ class CotizacionController extends ApiController
 
                 $venta->load('detalles');
                 $this->inventario->procesarVenta($venta, $request->user()->id);
-                app(\App\Services\BancoService::class)->registrarVenta($venta, null, $request->user()->id);
+                app(\App\Services\BancoService::class)->registrarVenta($venta, $request->filled('cuenta_bancaria_id') ? $request->integer('cuenta_bancaria_id') : null, $request->user()->id);
 
                 $cotizacion->update(['estado' => 'convertida', 'venta_id' => $venta->id]);
 

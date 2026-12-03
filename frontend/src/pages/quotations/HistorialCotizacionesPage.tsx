@@ -11,6 +11,7 @@ import CantidadInput from '@/components/ui/CantidadInput'
 import Modal from '@/components/ui/Modal'
 import SearchBar from '@/components/ui/SearchBar'
 import AutorizarModal from '@/components/ui/AutorizarModal'
+import CuentaSelect, { AvisoMixtoSinBanco } from '@/components/tarjetas/CuentaSelect'
 import { usePermisos } from '@/lib/permisos'
 import { formatCurrency, getAxiosError, todayISO } from '@/lib/utils'
 import type { Cotizacion, EstadoCotizacion, Producto, MetodoPago } from '@/types'
@@ -78,6 +79,7 @@ export default function HistorialCotizacionesPage() {
   const [convertirCot, setConvertirCot]     = useState<Cotizacion | null>(null)
   const [bodegaId, setBodegaId]             = useState('')
   const [metodoPago, setMetodoPago]         = useState<MetodoPago | 'credito'>('efectivo')
+  const [cuentaId, setCuentaId]             = useState('')
   const [convertirError, setConvertirError] = useState('')
 
   /* ── Modal editar borrador ── */
@@ -149,13 +151,16 @@ export default function HistorialCotizacionesPage() {
     mutationFn: ({ id, bodega_id, metodo_pago }: { id: number; bodega_id: number; metodo_pago: MetodoPago | 'credito' }) =>
       cotizacionesApi.convertir(id, metodo_pago === 'credito'
         ? { bodega_id, fecha_venta: todayISO(), condicion: 'credito' }
-        : { bodega_id, fecha_venta: todayISO(), metodo_pago }),
+        : {
+            bodega_id, fecha_venta: todayISO(), metodo_pago,
+            cuenta_bancaria_id: (metodo_pago === 'tarjeta' || metodo_pago === 'transferencia') && cuentaId ? Number(cuentaId) : null,
+          }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['cotizaciones'] })
       qc.invalidateQueries({ queryKey: ['cxc'] })
       qc.invalidateQueries({ queryKey: ['ventas'] })
       qc.invalidateQueries({ queryKey: ['existencias'] })
-      setConvertirCot(null); setBodegaId(''); setMetodoPago('efectivo'); setConvertirError('')
+      setConvertirCot(null); setBodegaId(''); setMetodoPago('efectivo'); setCuentaId(''); setConvertirError('')
     },
     onError: (err) => setConvertirError(getAxiosError(err)),
   })
@@ -444,7 +449,7 @@ export default function HistorialCotizacionesPage() {
             <label className={labelCls}><span className="flex items-center gap-1.5"><Banknote size={11} /> Método de pago</span></label>
             <ComboBox
               value={metodoPago}
-              onChange={v => setMetodoPago(v as MetodoPago | 'credito')}
+              onChange={v => { setMetodoPago(v as MetodoPago | 'credito'); setCuentaId('') }}
               options={[
                 { value: 'efectivo',      label: 'Efectivo' },
                 { value: 'tarjeta',       label: 'Tarjeta' },
@@ -461,6 +466,11 @@ export default function HistorialCotizacionesPage() {
               </p>
             )}
           </div>
+          {(metodoPago === 'tarjeta' || metodoPago === 'transferencia') && (
+            <CuentaSelect empresaId={empresaId} value={cuentaId} onChange={setCuentaId}
+              uso={metodoPago === 'tarjeta' ? 'cuenta_tarjeta_id' : 'cuenta_transferencia_id'} label="Cuenta donde cae el pago" />
+          )}
+          {metodoPago === 'mixto' && <AvisoMixtoSinBanco empresaId={empresaId} />}
         </div>
         {convertirError && <p className="mb-4 text-sm text-red-600">{convertirError}</p>}
         <div className="flex justify-end gap-2">
