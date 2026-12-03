@@ -5,6 +5,26 @@ Cada versión se publica en producción al subirla a `main` (Railway despliega s
 
 ## Sin publicar
 
+- **Gastos** (Finanzas → Gastos): registro de los gastos de operación (alquiler, luz, combustible, honorarios…).
+  - Cada gasto lleva número `GAS-`, categoría, a quién se pagó (proveedor o nombre libre) y documento: factura (con N°, CAI y RTN), recibo o sin documento. El ISV es opcional, con un botón para calcular el 15 % incluido.
+  - Se paga en efectivo (puede salir de la caja abierta), por banco (transferencia, débito o cheque: crea el movimiento en la cuenta elegida o en la de pagos por defecto) o con tarjeta de la empresa (crea el cargo en la tarjeta).
+  - Se puede adjuntar la foto o el PDF del documento.
+  - Arriba se ve el total del período, el ISV, cómo se pagó y los gastos por categoría. Se filtra por fechas, categoría, forma de pago y texto, y se **exporta a Excel**.
+  - Se pueden corregir los datos que no mueven dinero. El monto, la fecha y la forma de pago se corrigen anulando con motivo y registrando de nuevo, con el botón **Duplicar**. Al anular se revierte el movimiento del banco o el cargo de la tarjeta.
+  - Las categorías iniciales (Alquiler, Energía eléctrica, Planilla, Combustible…) se crean solas; se agregan, renombran o desactivan desde **Categorías**.
+  - En Bancos, una salida manual recuerda que los gastos se registran en Gastos.
+- **Gastos fijos** (Finanzas → Gastos → franja **Gastos fijos**): alquiler, luz, internet, planilla… se definen una vez con su monto (o "cambia cada mes"), el día de pago y la forma de pago habitual.
+  - El sistema **no los registra solo**. La franja muestra cada gasto fijo del mes como *pendiente*, *vence pronto* (5 días antes), *vencido* o *registrado* (con su número `GAS-`), y se puede revisar otros meses.
+  - **Registrar** abre el formulario ya lleno: solo se confirma el monto y el número de factura. Cada gasto fijo se registra una sola vez por mes; si se anula, vuelve a quedar pendiente.
+  - Si el día de pago no existe en el mes (31 en febrero), vence el último día.
+  - Se editan o desactivan desde **Administrar**; los gastos anteriores se conservan.
+- **Dashboard**: quien tiene el permiso Finanzas ve los gastos del mes y un aviso de gastos fijos vencidos o por vencer, con enlace para registrarlos. No aparece en empresas que no usan gastos.
+- **Gastos y retiros en la caja** (Ventas → Caja): en la sesión abierta hay dos botones nuevos.
+  - **Gasto en efectivo**: lo que se paga con dinero de la caja (fletes, compras menores…), con categoría, a quién se le pagó y el documento (recibo o factura). Recibe un número `GAS-` y queda en los gastos de la empresa.
+  - **Retiro / Entrada**: efectivo que sale (resguardo, retiro del dueño, préstamo a un empleado) o que entra (fondo para cambio).
+  - Ambos aparecen en una lista del turno, restan o suman al **efectivo esperado** y se guardan en el cierre y en el historial. Mientras la caja está abierta se pueden anular con un motivo. Todo queda en la **Bitácora**.
+  - Avisa si el monto es mayor que el efectivo que debería haber en caja.
+- Corregido: solo los usuarios de la empresa pueden ver el detalle de una sesión de caja o cerrarla.
 - Bancos: en las cuentas sin apartados, la franja Apartado / Disponible muestra **"+ Agregar apartado"** para que se vea que ahí se agregan.
 
 ## Publicado el 3 dic
