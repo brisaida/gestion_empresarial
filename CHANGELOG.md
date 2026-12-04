@@ -3,6 +3,10 @@
 Lo que cambió en el sistema, de lo más reciente a lo más antiguo.
 Cada versión se publica en producción al subirla a `main` (Railway despliega solo).
 
+## Publicado el 4 dic
+
+- **Corregido:** la pantalla **Nueva compra** se quedaba en blanco al abrirla si las bodegas aún no estaban cargadas (por ejemplo, al recargar la página o entrar directo).
+
 ## Publicado el 3 dic (noche)
 
 - **Gastos** (Finanzas → Gastos): registro de los gastos de operación (alquiler, luz, combustible, honorarios…).
