@@ -73,7 +73,7 @@ class TarjetaService
             ->where('metodo_pago', self::METODO)
             ->where('estado', '!=', 'cancelada')
             ->whereHas('cargosTarjeta', fn($q) => $q->where('anulado', false)->whereNull('compra_id'))
-            ->with('tarjeta')
+            ->with(['tarjeta', 'proveedor:id,nombre'])
             ->orderByDesc('fecha_requisicion')
             ->get();
     }

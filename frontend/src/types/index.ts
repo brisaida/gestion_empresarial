@@ -400,6 +400,8 @@ export interface RequisicionConTarjeta {
   total: number
   tarjeta_credito_id: number
   tarjeta: TarjetaResumen | null
+  proveedor_id: number | null
+  proveedor: string | null
 }
 
 export interface DetalleDevolucion {

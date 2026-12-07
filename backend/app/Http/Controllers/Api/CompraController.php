@@ -203,6 +203,7 @@ class CompraController extends ApiController
         return $this->success($lista->map(fn($r) => [
             'id' => $r->id, 'numero_requisicion' => $r->numero_requisicion, 'fecha' => $r->fecha_requisicion?->toDateString(),
             'total' => (float) $r->total, 'tarjeta_credito_id' => $r->tarjeta_credito_id,
+            'proveedor_id' => $r->proveedor_id, 'proveedor' => $r->proveedor?->nombre,
             'tarjeta' => $r->tarjeta ? \App\Http\Resources\TarjetaCreditoResource::resumen($r->tarjeta) : null,
         ])->values());
     }

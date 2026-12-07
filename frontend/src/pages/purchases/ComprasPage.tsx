@@ -414,8 +414,9 @@ export default function ComprasPage() {
   const pagaConTarjeta = condicion === 'contado' && metodoPago === 'tarjeta'
   const { data: reqsTarjeta = [] } = useQuery({
     queryKey: ['requisiciones-tarjeta', empresaId, form.proveedor_id],
-    queryFn:  () => tarjetasApi.requisicionesPendientes(empresaId, Number(form.proveedor_id)).then(r => r.data.data),
-    enabled:  empresaId > 0 && pagaConTarjeta && !!form.proveedor_id,
+    // Sin proveedor elegido se listan las de todos los proveedores; al elegir una se llena el proveedor
+    queryFn:  () => tarjetasApi.requisicionesPendientes(empresaId, form.proveedor_id ? Number(form.proveedor_id) : null).then(r => r.data.data),
+    enabled:  empresaId > 0 && pagaConTarjeta,
   })
   const proveedorSel = proveedores.find(p => String(p.id) === form.proveedor_id)
   const diasDefecto  = proveedorSel?.dias_credito ?? empresaConfig?.dias_credito ?? 30
@@ -691,20 +692,25 @@ export default function ComprasPage() {
                     setRequisicionId(e.target.value)
                     const r = reqsTarjeta.find(x => String(x.id) === e.target.value)
                     if (r) setTarjetaId(String(r.tarjeta_credito_id))
+                    if (r?.proveedor_id && !form.proveedor_id) {
+                      setForm(f => ({ ...f, proveedor_id: String(r.proveedor_id) }))
+                      setDiasManual(null)
+                    }
                   }}
-                  disabled={!form.proveedor_id}
                   className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-[var(--cs)] bg-white focus:outline-none focus:ring-2 focus:ring-[var(--cp)]/30 focus:border-[var(--cp)] disabled:bg-gray-50">
                   <option value="">No — cargar esta compra a la tarjeta</option>
                   {reqsTarjeta.map(r => (
                     <option key={r.id} value={r.id}>
-                      Sí, en {r.numero_requisicion} ({formatDate(r.fecha)} · {formatCurrency(r.total)}{r.tarjeta ? ` · ••${r.tarjeta.ultimos4}` : ''})
+                      Sí, en {r.numero_requisicion}{!form.proveedor_id && r.proveedor ? ` · ${r.proveedor}` : ''} ({formatDate(r.fecha)} · {formatCurrency(r.total)}{r.tarjeta ? ` · ••${r.tarjeta.ultimos4}` : ''})
                     </option>
                   ))}
                 </select>
                 <p className="text-[11px] text-[#5F6B7A] mt-1">
                   {requisicionId
                     ? 'No se vuelve a cargar: la compra se enlaza al cargo de esa requisición.'
-                    : form.proveedor_id && reqsTarjeta.length === 0 ? 'Este proveedor no tiene requisiciones pagadas con tarjeta pendientes.' : 'Evita cargar dos veces lo mismo a la tarjeta.'}
+                    : reqsTarjeta.length === 0
+                      ? (form.proveedor_id ? 'Este proveedor no tiene requisiciones pagadas con tarjeta pendientes.' : 'No hay requisiciones pagadas con tarjeta pendientes.')
+                      : form.proveedor_id ? 'Evita cargar dos veces lo mismo a la tarjeta.' : 'Al elegir una requisición se llena el proveedor.'}
                 </p>
               </div>
             </div>
