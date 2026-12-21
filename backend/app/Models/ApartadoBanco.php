@@ -25,6 +25,11 @@ class ApartadoBanco extends Model
         return "Apartado {$this->nombre} · {$moneda} " . number_format((float) $this->monto, 2) . ($c ? ' · ' . $c->etiqueta() : '');
     }
 
+    public function movimientos()
+    {
+        return $this->hasMany(MovimientoApartado::class, 'apartado_banco_id')->latest('id');
+    }
+
     public function cuenta()
     {
         return $this->belongsTo(CuentaBancaria::class, 'cuenta_bancaria_id');

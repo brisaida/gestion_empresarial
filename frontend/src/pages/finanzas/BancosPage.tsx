@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Landmark, Plus, Pencil, ListOrdered, ArrowLeftRight, PiggyBank, Settings2, Ban, Loader2, CheckSquare, Square, ArrowDownLeft, ArrowUpRight, Lock, FileText, FileSpreadsheet, Printer, Trash2, X } from 'lucide-react'
+import { Landmark, Plus, Pencil, ListOrdered, ArrowLeftRight, PiggyBank, Settings2, Ban, Loader2, CheckSquare, Square, ArrowDownLeft, ArrowUpRight, Lock, FileText, FileSpreadsheet, Printer, Trash2, Minus, History, MoreHorizontal, ChevronDown } from 'lucide-react'
 import { useAuth } from '@/stores/authStore'
 import { bancosApi, empresaApi } from '@/api/recursos'
 import { ORIGEN_BANCO, detalleMovimiento, diaAnterior, exportarReporteBancos, fechaLarga, partesReporte, periodoTexto, printReporteBancos, tituloCuenta, type VistaReporte } from '@/lib/reporteBancos'
@@ -376,78 +376,224 @@ function FormTransferencia({ cuentas, onClose }: { cuentas: CuentaBancaria[]; on
   )
 }
 
-function Apartados({ cuenta }: { cuenta: CuentaBancaria }) {
+/** "20 dic · 3:42 p. m." (con el año si no es el actual). */
+function fechaMov(iso: string | null) {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  const dia = d.toLocaleDateString('es-HN', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }).replace('.', '')
+  return `${dia} · ${d.toLocaleTimeString('es-HN', { hour: 'numeric', minute: '2-digit' })}`
+}
+
+function useListoApartados() {
   const refrescar = useRefrescar()
   const qc = useQueryClient()
-  const vacio = { nombre: '', monto: '', nota: '' }
-  const [editando, setEditando] = useState<ApartadoBanco | null>(null)
-  const [f, setF] = useState(vacio)
-  const [error, setError] = useState('')
-  const listo = () => { refrescar(); qc.invalidateQueries({ queryKey: ['banco-reporte'] }); setEditando(null); setF(vacio); setError('') }
+  return () => { refrescar(); qc.invalidateQueries({ queryKey: ['banco-reporte'] }) }
+}
 
-  const guardar = useMutation({
-    mutationFn: () => {
-      const d = { nombre: f.nombre.trim(), monto: Number(f.monto), nota: f.nota.trim() || null }
-      return editando ? bancosApi.actualizarApartado(editando.id, d) : bancosApi.crearApartado(cuenta.id, d)
-    },
-    onSuccess: listo,
+function Apartados({ cuenta }: { cuenta: CuentaBancaria }) {
+  const listo = useListoApartados()
+  const [nuevo, setNuevo] = useState(false)
+  const [f, setF] = useState({ nombre: '', monto: '', nota: '' })
+  const [error, setError] = useState('')
+  const crear = useMutation({
+    mutationFn: () => bancosApi.crearApartado(cuenta.id, { nombre: f.nombre.trim(), monto: Number(f.monto), nota: f.nota.trim() || null }),
+    onSuccess: () => { listo(); setNuevo(false); setF({ nombre: '', monto: '', nota: '' }); setError('') },
     onError: err => setError(getAxiosError(err)),
   })
-  const eliminar = useMutation({
-    mutationFn: (id: number) => bancosApi.eliminarApartado(id),
-    onSuccess: listo,
-    onError: err => setError(getAxiosError(err)),
-  })
-  const editar = (a: ApartadoBanco) => { setEditando(a); setF({ nombre: a.nombre, monto: String(a.monto), nota: a.nota ?? '' }); setError('') }
 
   return (
     <div className="space-y-4">
       <p className="text-sm text-[#5F6B7A]">
-        Montos que la empresa separa del saldo de esta cuenta (reserva, aguinaldo, compra de mercadería…). No son movimientos: no cambian el saldo del banco, solo el <strong>disponible</strong>.
+        Dinero que la empresa separa del saldo de esta cuenta (reserva, aguinaldo, compra de mercadería…). No cambia el saldo del banco, solo el <strong>disponible</strong>.
       </p>
-      <div className="rounded-xl border border-gray-100 divide-y divide-gray-100 text-sm">
-        <div className="flex justify-between px-4 py-2.5"><span className="text-[#5F6B7A]">Saldo según el sistema</span><span className="font-semibold tabular-nums">{fmt(cuenta.saldo, cuenta.moneda)}</span></div>
-        {cuenta.apartados.map(a => (
-          <div key={a.id} className={cn('flex items-center justify-between gap-2 px-4 py-2', editando?.id === a.id && 'bg-amber-50')}>
-            <div className="min-w-0">
-              <p className="font-medium text-[var(--cs)] truncate flex items-center gap-1.5"><Lock size={12} className="text-[#5F6B7A]" />{a.nombre}</p>
-              {a.nota && <p className="text-[11px] text-[#5F6B7A] truncate">{a.nota}</p>}
-            </div>
-            <div className="flex items-center gap-1 shrink-0">
-              <span className="tabular-nums text-[#5F6B7A] mr-1">− {fmt(a.monto, cuenta.moneda)}</span>
-              <button type="button" onClick={() => editar(a)} title="Editar" className="p-1.5 rounded text-gray-400 hover:text-[var(--cp)] hover:bg-gray-100"><Pencil size={13} /></button>
-              <button type="button" title="Quitar" disabled={eliminar.isPending}
-                onClick={() => { if (confirm(`¿Quitar el apartado "${a.nombre}"? El monto vuelve al disponible.`)) eliminar.mutate(a.id) }}
-                className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Trash2 size={13} /></button>
-            </div>
+
+      <div className="grid grid-cols-3 rounded-xl bg-[#F4F7FA] text-center divide-x divide-white">
+        {[
+          { t: 'Saldo', v: cuenta.saldo, cls: 'text-[var(--cs)]' },
+          { t: 'Apartado', v: cuenta.total_apartado, cls: 'text-[var(--cs)]' },
+          { t: 'Disponible', v: cuenta.disponible, cls: cuenta.disponible < 0 ? 'text-red-600' : 'text-emerald-700' },
+        ].map(x => (
+          <div key={x.t} className="px-2 py-2.5">
+            <p className="text-[11px] uppercase tracking-wide text-[#5F6B7A]">{x.t}</p>
+            <p className={cn('font-bold tabular-nums text-sm', x.cls)}>{fmt(x.v, cuenta.moneda)}</p>
           </div>
         ))}
-        <div className="flex justify-between px-4 py-2.5 font-bold">
-          <span className="text-[var(--cs)]">Disponible</span>
-          <span className={cn('tabular-nums', cuenta.disponible < 0 ? 'text-red-600' : 'text-emerald-700')}>{fmt(cuenta.disponible, cuenta.moneda)}</span>
-        </div>
       </div>
       {cuenta.disponible < 0 && (
         <p className="text-xs text-red-600 bg-red-50 px-3 py-2 rounded-lg">Los apartados suman más que el saldo de la cuenta: el disponible queda negativo.</p>
       )}
 
-      <form onSubmit={e => { e.preventDefault(); guardar.mutate() }} className="space-y-3 pt-3 border-t border-gray-100">
-        <div className="flex items-center justify-between">
-          <p className="text-sm font-bold text-[var(--cs)]">{editando ? `Editar "${editando.nombre}"` : 'Nuevo apartado'}</p>
-          {editando && <button type="button" onClick={() => { setEditando(null); setF(vacio) }} className="text-xs text-[#5F6B7A] hover:text-[var(--cs)] inline-flex items-center gap-1"><X size={12} /> Cancelar edición</button>}
+      <div className="space-y-2">
+        {cuenta.apartados.map(a => <ApartadoCard key={a.id} a={a} cuenta={cuenta} />)}
+        {cuenta.apartados.length === 0 && !nuevo && <p className="text-sm text-center text-[#5F6B7A] py-4">Esta cuenta no tiene apartados.</p>}
+      </div>
+
+      {nuevo ? (
+        <form onSubmit={e => { e.preventDefault(); crear.mutate() }} className="rounded-xl border border-gray-200 p-3 space-y-3">
+          <p className="text-sm font-bold text-[var(--cs)]">Nuevo apartado</p>
+          <div className="grid grid-cols-2 gap-3">
+            <Input label="Nombre *" autoFocus value={f.nombre} placeholder="Reserva, Aguinaldo…" onChange={e => setF({ ...f, nombre: e.target.value })} />
+            <Input label={`Monto inicial (${cuenta.moneda}) *`} type="number" step="0.01" min="0" value={f.monto} onChange={e => setF({ ...f, monto: e.target.value })} />
+            <div className="col-span-2"><Input label="Nota" value={f.nota} placeholder="Opcional" onChange={e => setF({ ...f, nota: e.target.value })} /></div>
+          </div>
+          {error && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg whitespace-pre-line">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={() => { setNuevo(false); setError('') }}>Cancelar</Button>
+            <Button type="submit" size="sm" loading={crear.isPending} disabled={!f.nombre.trim() || f.monto === ''}>Crear apartado</Button>
+          </div>
+        </form>
+      ) : (
+        <div className="flex justify-center">
+          <Button type="button" variant="secondary" size="sm" icon={<Plus size={14} />} onClick={() => setNuevo(true)}>Nuevo apartado</Button>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Input label="Nombre *" value={f.nombre} placeholder="Reserva, Aguinaldo, Lámparas…" onChange={e => setF({ ...f, nombre: e.target.value })} />
-          <Input label={`Monto (${cuenta.moneda}) *`} type="number" step="0.01" min="0" value={f.monto} onChange={e => setF({ ...f, monto: e.target.value })} />
-          <div className="col-span-2"><Input label="Nota" value={f.nota} placeholder="Opcional" onChange={e => setF({ ...f, nota: e.target.value })} /></div>
+      )}
+    </div>
+  )
+}
+
+function ApartadoCard({ a, cuenta }: { a: ApartadoBanco; cuenta: CuentaBancaria }) {
+  const listo = useListoApartados()
+  const [modo, setModo] = useState<'agregar' | 'retirar' | 'editar' | null>(null)
+  const [menu, setMenu] = useState(false)
+  const [verHist, setVerHist] = useState(false)
+  const [monto, setMonto] = useState('')
+  const [nota, setNota] = useState('')
+  const [nombre, setNombre] = useState(a.nombre)
+  const [error, setError] = useState('')
+
+  const abrir = (m: 'agregar' | 'retirar' | 'editar') => {
+    setMenu(false); setError(''); setModo(m)
+    setMonto(''); setNombre(a.nombre); setNota(m === 'editar' ? a.nota ?? '' : '')
+  }
+  const cerrar = () => { setModo(null); setError('') }
+  const onError = (err: unknown) => setError(getAxiosError(err))
+
+  const mover = useMutation({
+    mutationFn: () => bancosApi.moverApartado(a.id, { tipo: modo as 'agregar' | 'retirar', monto: Number(monto), nota: nota.trim() || null }),
+    onSuccess: () => { listo(); cerrar(); setVerHist(true) },
+    onError,
+  })
+  const editar = useMutation({
+    mutationFn: () => bancosApi.actualizarApartado(a.id, { nombre: nombre.trim(), monto: a.monto, nota: nota.trim() || null }),
+    onSuccess: () => { listo(); cerrar() },
+    onError,
+  })
+  const eliminar = useMutation({ mutationFn: () => bancosApi.eliminarApartado(a.id), onSuccess: listo, onError })
+
+  const n = Number(monto)
+  const excede = modo === 'retirar' && n > a.monto
+  const ultimo = a.movimientos[0]
+
+  return (
+    <div className={cn('rounded-xl border p-3 transition-colors', modo ? 'border-amber-200 bg-amber-50/40' : 'border-gray-200')}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-semibold text-[var(--cs)] truncate flex items-center gap-1.5"><Lock size={13} className="text-[#5F6B7A] shrink-0" />{a.nombre}</p>
+          {a.nota && <p className="text-[11px] text-[#5F6B7A] truncate">{a.nota}</p>}
         </div>
-        {error && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg whitespace-pre-line">{error}</p>}
-        <div className="flex justify-end">
-          <Button type="submit" icon={editando ? undefined : <Plus size={14} />} loading={guardar.isPending} disabled={!f.nombre.trim() || f.monto === ''}>
-            {editando ? 'Guardar cambios' : 'Agregar apartado'}
-          </Button>
+        <div className="flex items-start gap-1 shrink-0">
+          <p className="text-lg font-bold tabular-nums text-[var(--cs)] leading-tight">{fmt(a.monto, cuenta.moneda)}</p>
+          <div className="relative">
+            <button type="button" onClick={() => setMenu(!menu)} title="Más opciones" aria-label="Más opciones"
+              className="p-1 rounded text-gray-400 hover:text-[var(--cs)] hover:bg-gray-100"><MoreHorizontal size={16} /></button>
+            {menu && (
+              <>
+                <button type="button" aria-label="Cerrar menú" className="fixed inset-0 z-10 cursor-default" onClick={() => setMenu(false)} />
+                <div className="absolute right-0 top-7 z-20 w-40 rounded-lg border border-gray-100 bg-white py-1 shadow-lg text-sm">
+                  <button type="button" onClick={() => abrir('editar')} className="w-full flex items-center gap-2 px-3 py-1.5 text-left text-[var(--cs)] hover:bg-gray-50"><Pencil size={13} /> Editar nombre</button>
+                  <button type="button" disabled={eliminar.isPending}
+                    onClick={() => { setMenu(false); if (confirm(`¿Eliminar el apartado "${a.nombre}"? Todo su monto (${fmt(a.monto, cuenta.moneda)}) vuelve al disponible.`)) eliminar.mutate() }}
+                    className="w-full flex items-center gap-2 px-3 py-1.5 text-left text-red-600 hover:bg-red-50"><Trash2 size={13} /> Eliminar</button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
-      </form>
+      </div>
+
+      {!modo && (
+        <div className="flex items-center gap-2 mt-2">
+          <button type="button" onClick={() => abrir('agregar')}
+            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"><Plus size={12} /> Agregar</button>
+          <button type="button" onClick={() => abrir('retirar')} disabled={a.monto <= 0}
+            className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-100 disabled:opacity-40 disabled:pointer-events-none"><Minus size={12} /> Retirar</button>
+          {a.movimientos.length > 0 && (
+            <button type="button" onClick={() => setVerHist(!verHist)} className="ml-auto inline-flex items-center gap-1 text-xs text-[#5F6B7A] hover:text-[var(--cs)]">
+              <History size={12} /> Historial <ChevronDown size={12} className={cn('transition-transform', verHist && 'rotate-180')} />
+            </button>
+          )}
+        </div>
+      )}
+
+      {!modo && !verHist && ultimo && (
+        <p className="mt-1.5 text-[11px] text-[#5F6B7A] truncate">
+          Último: <span className={ultimo.tipo === 'agregar' ? 'text-emerald-700' : 'text-red-600'}>{ultimo.tipo === 'agregar' ? '+' : '−'} {fmt(ultimo.monto, cuenta.moneda)}</span> · {fechaMov(ultimo.fecha)}
+        </p>
+      )}
+
+      {(modo === 'agregar' || modo === 'retirar') && (
+        <form onSubmit={e => { e.preventDefault(); if (n > 0 && !excede) mover.mutate() }} className="mt-3 space-y-2">
+          <p className="text-xs font-bold text-[var(--cs)]">
+            {modo === 'agregar' ? 'Agregar al apartado' : 'Retirar del apartado'}
+            <span className="font-normal text-[#5F6B7A]"> · {modo === 'agregar' ? 'sale del disponible' : 'vuelve al disponible'}</span>
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <Input label={`Monto (${cuenta.moneda}) *`} type="number" step="0.01" min="0.01" max={modo === 'retirar' ? a.monto : undefined}
+              autoFocus value={monto} onChange={e => setMonto(e.target.value)} error={excede ? `Solo tiene ${fmt(a.monto, cuenta.moneda)}` : undefined} />
+            <Input label="Motivo" value={nota} placeholder="Opcional" onChange={e => setNota(e.target.value)} />
+          </div>
+          {n > 0 && !excede && (
+            <p className="text-xs text-[#5F6B7A]">
+              El apartado queda en <strong className="text-[var(--cs)]">{fmt(modo === 'agregar' ? a.monto + n : a.monto - n, cuenta.moneda)}</strong>
+              {' '}· disponible {fmt(modo === 'agregar' ? cuenta.disponible - n : cuenta.disponible + n, cuenta.moneda)}
+            </p>
+          )}
+          {error && <p className="text-xs text-red-600 bg-red-50 px-3 py-2 rounded-lg whitespace-pre-line">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={cerrar}>Cancelar</Button>
+            <Button type="submit" size="sm" variant={modo === 'retirar' ? 'danger' : 'primary'} loading={mover.isPending} disabled={!(n > 0) || excede}>
+              {modo === 'agregar' ? 'Agregar' : 'Retirar'}
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {modo === 'editar' && (
+        <form onSubmit={e => { e.preventDefault(); editar.mutate() }} className="mt-3 space-y-2">
+          <div className="grid grid-cols-2 gap-2">
+            <Input label="Nombre *" autoFocus value={nombre} onChange={e => setNombre(e.target.value)} />
+            <Input label="Nota" value={nota} placeholder="Opcional" onChange={e => setNota(e.target.value)} />
+          </div>
+          <p className="text-[11px] text-[#5F6B7A]">Para cambiar el monto usa Agregar o Retirar, así queda en el historial.</p>
+          {error && <p className="text-xs text-red-600 bg-red-50 px-3 py-2 rounded-lg whitespace-pre-line">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={cerrar}>Cancelar</Button>
+            <Button type="submit" size="sm" loading={editar.isPending} disabled={!nombre.trim()}>Guardar</Button>
+          </div>
+        </form>
+      )}
+
+      {!modo && error && <p className="mt-2 text-xs text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+
+      {verHist && !modo && (
+        <ol className="mt-3 ml-1.5 border-l-2 border-gray-100 space-y-2.5">
+          {a.movimientos.map(m => (
+            <li key={m.id} className="relative pl-4 text-xs">
+              <span className={cn('absolute -left-[5px] top-1.5 h-2 w-2 rounded-full', m.tipo === 'agregar' ? 'bg-emerald-500' : 'bg-red-500')} />
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[#5F6B7A]">{fechaMov(m.fecha)}{m.usuario && ` · ${m.usuario}`}</p>
+                  {m.nota && <p className="text-[var(--cs)] truncate">{m.nota}</p>}
+                </div>
+                <div className="text-right shrink-0 tabular-nums">
+                  <p className={cn('font-semibold', m.tipo === 'agregar' ? 'text-emerald-700' : 'text-red-600')}>{m.tipo === 'agregar' ? '+' : '−'} {fmt(m.monto, cuenta.moneda)}</p>
+                  <p className="text-[11px] text-[#5F6B7A]">queda {fmt(m.saldo, cuenta.moneda)}</p>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   )
 }

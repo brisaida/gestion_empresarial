@@ -360,6 +360,7 @@ export const bancosApi = {
   crearApartado: (cuentaId: number, data: unknown) => client.post<ApiResponse<ApartadoBanco>>(`/cuentas-bancarias/${cuentaId}/apartados`, data),
   actualizarApartado: (id: number, data: unknown) => client.put<ApiResponse<ApartadoBanco>>(`/apartados-banco/${id}`, data),
   eliminarApartado:   (id: number) => client.delete(`/apartados-banco/${id}`),
+  moverApartado:      (id: number, data: { tipo: 'agregar' | 'retirar'; monto: number; nota: string | null }) => client.post<ApiResponse<ApartadoBanco>>(`/apartados-banco/${id}/movimiento`, data),
   anular:        (movId: number) => client.post(`/movimientos-banco/${movId}/anular`),
   conciliar:     (movId: number, conciliado: boolean) => client.post(`/movimientos-banco/${movId}/conciliar`, { conciliado }),
   configuracion: (empresa_id: number) =>

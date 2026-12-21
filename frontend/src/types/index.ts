@@ -334,6 +334,19 @@ export interface ApartadoBanco {
   nombre: string
   monto: number
   nota: string | null
+  /** Historial (más reciente primero): dinero agregado o retirado del apartado. */
+  movimientos: MovimientoApartado[]
+}
+
+export interface MovimientoApartado {
+  id: number
+  tipo: 'agregar' | 'retirar'
+  monto: number
+  /** Monto del apartado después del movimiento. */
+  saldo: number
+  nota: string | null
+  usuario: string | null
+  fecha: string | null
 }
 
 export interface ReporteBancoMovimiento {

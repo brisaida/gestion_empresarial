@@ -186,6 +186,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('bancos/reporte',                        [BancoController::class, 'reporte']);
         Route::post('cuentas-bancarias/{cuenta}/apartados', [BancoController::class, 'crearApartado']);
         Route::put('apartados-banco/{apartado}',            [BancoController::class, 'actualizarApartado']);
+        Route::post('apartados-banco/{apartado}/movimiento', [BancoController::class, 'moverApartado']);
         Route::delete('apartados-banco/{apartado}',         [BancoController::class, 'eliminarApartado']);
         Route::post('bancos/transferencias',                [BancoController::class, 'transferencia']);
         Route::get('cuentas-bancarias',                     [BancoController::class, 'index']);

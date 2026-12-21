@@ -204,6 +204,26 @@ class BancosTest extends TestCase
         $this->assertEquals(4, DB::table('bitacora')->where('entidad_tipo', 'ApartadoBanco')->count());
     }
 
+    public function test_se_puede_agregar_y_retirar_dinero_de_un_apartado_con_historial(): void
+    {
+        $c = $this->cuenta(['saldo_inicial' => 50000]);
+        $a = $this->postJson("/api/cuentas-bancarias/{$c}/apartados", ['nombre' => 'Reserva', 'monto' => 10000])->assertCreated()->json('data.id');
+
+        $this->postJson("/api/apartados-banco/{$a}/movimiento", ['tipo' => 'agregar', 'monto' => 2500, 'nota' => 'Ventas de la semana'])
+            ->assertOk()->assertJsonPath('data.monto', 12500);
+        $this->postJson("/api/apartados-banco/{$a}/movimiento", ['tipo' => 'retirar', 'monto' => 4000])
+            ->assertOk()->assertJsonPath('data.monto', 8500);
+        $this->postJson("/api/apartados-banco/{$a}/movimiento", ['tipo' => 'retirar', 'monto' => 9000])->assertStatus(422); // más de lo que hay
+        $this->postJson("/api/apartados-banco/{$a}/movimiento", ['tipo' => 'retirar', 'monto' => 0])->assertStatus(422);
+
+        $cuenta = collect($this->getJson("/api/cuentas-bancarias?empresa_id={$this->empresaId}")->json('data.cuentas'))->firstWhere('id', $c);
+        $this->assertEquals(50000, $cuenta['saldo']);           // el saldo del banco no cambia
+        $this->assertEquals(41500, $cuenta['disponible']);      // lo retirado vuelve al disponible
+        $movs = $cuenta['apartados'][0]['movimientos'];
+        $this->assertEquals(['retirar', 'agregar', 'agregar'], array_column($movs, 'tipo'));
+        $this->assertEquals([8500, 12500, 10000], array_column($movs, 'saldo'));
+    }
+
     public function test_reporte_de_bancos_del_periodo_con_remanente_apartados_y_totales(): void
     {
         $bac = $this->cuenta(['saldo_inicial' => 81280.97, 'numero' => '730123459088']);

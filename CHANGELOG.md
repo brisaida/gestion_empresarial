@@ -3,6 +3,12 @@
 Lo que cambió en el sistema, de lo más reciente a lo más antiguo.
 Cada versión se publica en producción al subirla a `main` (Railway despliega solo).
 
+## Sin publicar
+
+- **Apartados de bancos (Reserva, Aguinaldo…): agregar y retirar.** Cada apartado tiene ahora los botones **Agregar** y **Retirar**. Escribes el monto y, si quieres, un motivo. Lo que agregas sale del disponible de la cuenta, y lo que retiras vuelve a él. El saldo del banco no cambia. No se puede retirar más de lo que tiene el apartado.
+  - **Historial** de cada apartado: fecha, quién lo hizo, monto agregado o retirado, motivo y cuánto quedó. Los apartados que ya existían empiezan con su monto actual como "Monto inicial".
+  - Ventana de apartados más ordenada: arriba el saldo, el total apartado y el disponible; cada apartado en su tarjeta con el monto grande y su último movimiento. Editar el nombre y eliminar quedan en el menú **⋯**, y el monto solo se cambia con Agregar o Retirar. "Nuevo apartado" es un botón que abre el formulario.
+
 ## Publicado el 7 dic
 
 - **Nueva compra pagada con tarjeta:** la pregunta "¿Ya se cargó a la tarjeta en una requisición?" ahora muestra las requisiciones pagadas con tarjeta aunque todavía no se haya elegido el proveedor, con el nombre del proveedor en cada una. Al elegir una, el proveedor y la tarjeta se llenan solos. Antes la lista quedaba vacía y desactivada hasta elegir el proveedor.

@@ -6,6 +6,7 @@ use App\Models\ApartadoBanco;
 use App\Models\CategoriaBanco;
 use App\Models\CuentaBancaria;
 use App\Models\Empresa;
+use App\Models\MovimientoApartado;
 use App\Models\MovimientoBanco;
 use App\Models\TarjetaCredito;
 use App\Services\BancoService;
@@ -20,7 +21,7 @@ class BancoController extends ApiController
     /* ── Cuentas ─────────────────────────────────────────────────── */
     public function index(Request $request): JsonResponse
     {
-        $cuentas = CuentaBancaria::where('empresa_id', $request->integer('empresa_id'))->with('apartados')
+        $cuentas = CuentaBancaria::where('empresa_id', $request->integer('empresa_id'))->with('apartados.movimientos.usuario')
             ->when(! $request->boolean('todas'), fn($q) => $q->where('activo', true))
             ->orderBy('moneda')->orderBy('banco')->orderBy('nombre')
             ->get()->map(fn($c) => $this->cuenta($c));
@@ -152,15 +153,60 @@ class BancoController extends ApiController
     public function crearApartado(Request $request, CuentaBancaria $cuenta): JsonResponse
     {
         $this->verificar($request, $cuenta->empresa_id);
-        $a = ApartadoBanco::create($this->validarApartado($request) + ['empresa_id' => $cuenta->empresa_id, 'cuenta_bancaria_id' => $cuenta->id]);
+        $a = DB::transaction(function () use ($request, $cuenta) {
+            $a = ApartadoBanco::create($this->validarApartado($request) + ['empresa_id' => $cuenta->empresa_id, 'cuenta_bancaria_id' => $cuenta->id]);
+            if ((float) $a->monto > 0) {
+                $this->registrarMovimientoApartado($request, $a, 'agregar', (float) $a->monto, 'Monto inicial');
+            }
+            return $a;
+        });
         return $this->created($this->apartado($a), 'Apartado agregado.');
     }
 
     public function actualizarApartado(Request $request, ApartadoBanco $apartado): JsonResponse
     {
         $this->verificar($request, $apartado->empresa_id);
-        $apartado->update($this->validarApartado($request));
-        return $this->success($this->apartado($apartado), 'Apartado actualizado.');
+        $d = $this->validarApartado($request);
+        DB::transaction(function () use ($request, $apartado, $d) {
+            $diferencia = round((float) $d['monto'] - (float) $apartado->monto, 2);
+            $apartado->update($d);
+            if ($diferencia != 0) {
+                $this->registrarMovimientoApartado($request, $apartado, $diferencia > 0 ? 'agregar' : 'retirar', abs($diferencia), 'Ajuste del monto');
+            }
+        });
+        return $this->success($this->apartado($apartado->fresh()), 'Apartado actualizado.');
+    }
+
+    /** Agrega dinero a un apartado o lo retira (lo retirado vuelve al disponible de la cuenta). */
+    public function moverApartado(Request $request, ApartadoBanco $apartado): JsonResponse
+    {
+        $this->verificar($request, $apartado->empresa_id);
+        $d = $request->validate([
+            'tipo'  => ['required', 'in:agregar,retirar'],
+            'monto' => ['required', 'numeric', 'gt:0', 'max:999999999999'],
+            'nota'  => ['nullable', 'string', 'max:255'],
+        ], ['monto.gt' => 'Escribe un monto mayor que cero.']);
+
+        $actual = (float) $apartado->monto;
+        $monto  = round((float) $d['monto'], 2);
+        if ($d['tipo'] === 'retirar' && $monto > $actual + 0.001) {
+            return $this->error('No puedes retirar más de lo que tiene el apartado (' . number_format($actual, 2) . ').', 422);
+        }
+
+        DB::transaction(function () use ($request, $apartado, $d, $actual, $monto) {
+            $apartado->update(['monto' => round($d['tipo'] === 'agregar' ? $actual + $monto : $actual - $monto, 2)]);
+            $this->registrarMovimientoApartado($request, $apartado, $d['tipo'], $monto, $d['nota'] ?? null);
+        });
+
+        return $this->success($this->apartado($apartado->fresh()), $d['tipo'] === 'agregar' ? 'Monto agregado al apartado.' : 'Monto retirado del apartado.');
+    }
+
+    private function registrarMovimientoApartado(Request $request, ApartadoBanco $a, string $tipo, float $monto, ?string $nota): void
+    {
+        MovimientoApartado::create([
+            'apartado_banco_id' => $a->id, 'tipo' => $tipo, 'monto' => $monto, 'saldo' => $a->monto,
+            'nota' => $nota, 'usuario_id' => $request->user()?->id,
+        ]);
     }
 
     public function eliminarApartado(Request $request, ApartadoBanco $apartado): JsonResponse
@@ -346,7 +392,15 @@ class BancoController extends ApiController
 
     private function apartado(ApartadoBanco $a): array
     {
-        return ['id' => $a->id, 'nombre' => $a->nombre, 'monto' => (float) $a->monto, 'nota' => $a->nota];
+        return [
+            'id' => $a->id, 'nombre' => $a->nombre, 'monto' => (float) $a->monto, 'nota' => $a->nota,
+            'movimientos' => $a->relationLoaded('movimientos')
+                ? $a->movimientos->take(30)->map(fn($m) => [
+                    'id' => $m->id, 'tipo' => $m->tipo, 'monto' => (float) $m->monto, 'saldo' => (float) $m->saldo,
+                    'nota' => $m->nota, 'usuario' => $m->usuario?->nombre, 'fecha' => $m->created_at?->toIso8601String(),
+                ])->values()
+                : [],
+        ];
     }
 
     private function cuenta(CuentaBancaria $c): array
