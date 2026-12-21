@@ -5,6 +5,16 @@ Cada versión se publica en producción al subirla a `main` (Railway despliega s
 
 ## Sin publicar
 
+- **Tarjetas de crédito: abonar a un cargo específico.** Al registrar un pago al banco puedes elegir entre **Pago general** y **Aplicar a cargos**. Con la segunda opción marcas uno o varios cargos pendientes, con el monto para cada uno. Los pagos generales, incluidos todos los que ya existían, cubren los cargos más antiguos primero.
+  - En **Movimientos**, cada cargo dice si está **Pagado**, **Abonado** (y cuánto falta) o **Pendiente**, y tiene un botón para abonarle directo. Cada pago dice a qué cargos se aplicó.
+  - Si se anula un pago, los cargos que cubría vuelven a quedar pendientes.
+- **Facturas con su propia página.** En Cuentas por cobrar y Cuentas por pagar, el botón **Ver** o el número de factura abren la factura en su página (`/ventas/123`, `/compras/45`). Ahí ves el cliente o proveedor, las líneas, los totales, lo abonado o pagado, el saldo y la lista de abonos o pagos. Desde ahí puedes abonar o pagar, y en las ventas también imprimir. El botón **Volver** te regresa a donde estabas.
+  - Quien tiene solo el permiso de **Finanzas** ahora también puede ver estas facturas.
+- **Estado de cuenta del cliente y cuenta con el proveedor como página** (`/cuentas-por-cobrar/clientes/8`, `/cuentas-por-pagar/proveedores/3`) en lugar de una ventana emergente. El botón "atrás" del navegador funciona, y el enlace se puede copiar y compartir.
+- **Movimientos de cada tarjeta como página** (`/tarjetas-credito/2`) en lugar de una ventana. Desde ahí puedes pagar al banco, registrar otro cargo o abonar a un cargo, sin que se abra una ventana encima de otra.
+
+## Publicado el 20 dic
+
 - **Apartados de bancos (Reserva, Aguinaldo…): agregar y retirar.** Cada apartado tiene ahora los botones **Agregar** y **Retirar**. Escribes el monto y, si quieres, un motivo. Lo que agregas sale del disponible de la cuenta, y lo que retiras vuelve a él. El saldo del banco no cambia. No se puede retirar más de lo que tiene el apartado.
   - **Historial** de cada apartado: fecha, quién lo hizo, monto agregado o retirado, motivo y cuánto quedó. Los apartados que ya existían empiezan con su monto actual como "Monto inicial".
   - Ventana de apartados más ordenada: arriba el saldo, el total apartado y el disponible; cada apartado en su tarjeta con el monto grande y su último movimiento. Editar el nombre y eliminar quedan en el menú **⋯**, y el monto solo se cambia con Agregar o Retirar. "Nuevo apartado" es un botón que abre el formulario.

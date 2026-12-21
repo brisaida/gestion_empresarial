@@ -26,6 +26,11 @@ class PagoTarjeta extends Model
         return $this->belongsTo(TarjetaCredito::class, 'tarjeta_credito_id');
     }
 
+    public function aplicaciones()
+    {
+        return $this->hasMany(AplicacionPagoTarjeta::class, 'pago_tarjeta_id');
+    }
+
     public function usuario()
     {
         return $this->belongsTo(User::class, 'usuario_id');

@@ -157,4 +157,47 @@ class TarjetasCreditoTest extends TestCase
         $this->patchJson("/api/requisiciones/{$req['id']}/forma-pago", ['metodo_pago' => 'transferencia'])->assertOk();
         $this->assertEquals(0, $this->saldo($t));
     }
+
+    public function test_pago_aplicado_a_un_cargo_concreto_y_los_generales_cubren_lo_mas_antiguo(): void
+    {
+        $t = $this->tarjeta();
+        $cargo = fn(string $desc, float $monto, string $fecha) => $this->postJson("/api/tarjetas-credito/{$t}/cargos", ['descripcion' => $desc, 'monto' => $monto, 'fecha' => $fecha])->assertCreated();
+        $cargo('Gasolina', 1000, '2026-11-01');
+        $cargo('Hosting', 500, '2026-11-05');
+        $cargo('Pasajes', 2000, '2026-11-10');
+        $ids = collect($this->getJson("/api/tarjetas-credito/{$t}/cargos-pendientes")->json('data'))->pluck('id', 'descripcion');
+        $this->assertCount(3, $ids);
+
+        // Pago de 2,000 aplicado a Pasajes: queda pagado aunque Gasolina y Hosting son más viejos
+        $this->postJson("/api/tarjetas-credito/{$t}/pagos", [
+            'monto' => 2000, 'fecha' => '2026-11-12', 'metodo_pago' => 'transferencia',
+            'aplicaciones' => [['cargo_tarjeta_id' => $ids['Pasajes'], 'monto' => 2000]],
+        ])->assertCreated();
+        $pend = collect($this->getJson("/api/tarjetas-credito/{$t}/cargos-pendientes")->json('data'))->pluck('pendiente', 'descripcion');
+        $this->assertEquals(['Gasolina' => 1000, 'Hosting' => 500], $pend->all());
+
+        // Pago general de 1,200: cubre Gasolina completa y 200 de Hosting
+        $this->postJson("/api/tarjetas-credito/{$t}/pagos", ['monto' => 1200, 'fecha' => '2026-11-13', 'metodo_pago' => 'transferencia'])->assertCreated();
+        $pend = collect($this->getJson("/api/tarjetas-credito/{$t}/cargos-pendientes")->json('data'))->pluck('pendiente', 'descripcion');
+        $this->assertEquals(['Hosting' => 300], $pend->all());
+
+        // No se puede aplicar más de lo que falta, ni más que el monto del pago
+        $this->postJson("/api/tarjetas-credito/{$t}/pagos", ['monto' => 400, 'metodo_pago' => 'transferencia',
+            'aplicaciones' => [['cargo_tarjeta_id' => $ids['Hosting'], 'monto' => 400]]])->assertStatus(422);
+        $this->postJson("/api/tarjetas-credito/{$t}/pagos", ['monto' => 100, 'metodo_pago' => 'transferencia',
+            'aplicaciones' => [['cargo_tarjeta_id' => $ids['Hosting'], 'monto' => 300]]])->assertStatus(422);
+
+        // Movimientos: cada cargo trae lo que falta y el pago dice a qué se aplicó
+        $movs = collect($this->getJson("/api/tarjetas-credito/{$t}/movimientos")->json('data.movimientos'));
+        $this->assertEquals(0, $movs->firstWhere('descripcion', 'Pasajes')['pendiente']);
+        $this->assertEquals(300, $movs->firstWhere('descripcion', 'Hosting')['pendiente']);
+        $pagoAplicado = $movs->first(fn($m) => $m['tipo'] === 'pago' && count($m['aplicado_a']) > 0);
+        $this->assertEquals('Pasajes', $pagoAplicado['aplicado_a'][0]['descripcion']);
+        $this->assertEquals(300, $this->saldo($t));
+
+        // Anular el pago aplicado: Pasajes vuelve a estar pendiente (el general sigue cubriendo lo más antiguo)
+        $this->postJson("/api/pagos-tarjeta/{$pagoAplicado['id']}/anular")->assertOk();
+        $pend = collect($this->getJson("/api/tarjetas-credito/{$t}/cargos-pendientes")->json('data'))->pluck('pendiente', 'descripcion');
+        $this->assertEquals(['Hosting' => 300, 'Pasajes' => 2000], $pend->all());
+    }
 }

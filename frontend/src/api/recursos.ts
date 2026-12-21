@@ -8,7 +8,7 @@ import type {
   MetodoPagoCompra, PagoCompra, ResumenCxP, EstadoCuentaProveedor, NuevoPagoCompra,
   DevolucionVenta, DevolucionCompra, NuevaDevolucion,
   TarjetaCredito, MovimientoTarjeta, RequisicionConTarjeta,
-  CuentaBancaria, ApartadoBanco, ReporteBancos, MovimientoBanco, CategoriaBanco, DefectosBanco, TarjetaResumen, Moneda,
+  CuentaBancaria, ApartadoBanco, CargoPendienteTarjeta, ReporteBancos, MovimientoBanco, CategoriaBanco, DefectosBanco, TarjetaResumen, Moneda,
   Bitacora, Gasto, CategoriaGasto, ResumenGastos, GastoFijo,
 } from '@/types'
 
@@ -336,6 +336,7 @@ export const tarjetasApi = {
   update:      (id: number, data: unknown) => client.put<ApiResponse<TarjetaCredito>>(`/tarjetas-credito/${id}`, data),
   movimientos: (id: number, params: Record<string, unknown>) =>
     client.get<ApiResponse<{ tarjeta: TarjetaCredito; saldo_inicial: number; movimientos: MovimientoTarjeta[] }>>(`/tarjetas-credito/${id}/movimientos`, { params }),
+  cargosPendientes: (id: number) => client.get<ApiResponse<CargoPendienteTarjeta[]>>(`/tarjetas-credito/${id}/cargos-pendientes`),
   pagar:       (id: number, data: unknown) => client.post<ApiResponse<TarjetaCredito>>(`/tarjetas-credito/${id}/pagos`, data),
   cargo:       (id: number, data: unknown) => client.post<ApiResponse<TarjetaCredito>>(`/tarjetas-credito/${id}/cargos`, data),
   anularPago:  (pagoId: number) => client.post(`/pagos-tarjeta/${pagoId}/anular`),

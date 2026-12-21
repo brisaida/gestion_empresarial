@@ -134,8 +134,9 @@ class CompraController extends ApiController
         return $this->created(new CompraResource($compra));
     }
 
-    public function show(Compra $compra): JsonResponse
+    public function show(Request $request, Compra $compra): JsonResponse
     {
+        abort_unless($request->user()->tienePermiso($compra->empresa_id, 'compras|finanzas'), 404);
         $compra->load([
             'proveedor', 'bodega', 'canceladaPor', 'pagos.usuario', 'tarjeta', 'requisicion:id,numero_requisicion',
             'detalles' => fn($q) => $q->withSum('devueltos as cantidad_devuelta', 'cantidad'),

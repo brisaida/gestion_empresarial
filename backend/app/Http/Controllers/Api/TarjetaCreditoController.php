@@ -54,6 +54,8 @@ class TarjetaCreditoController extends ApiController
                           - (float) $tarjeta->pagos()->where('anulado', false)->whereDate('fecha', '<', $desde)->sum('monto');
         }
 
+        $estado = $this->tarjetas->estadoCargos($tarjeta);
+
         $cargos = $tarjeta->cargos()->with('usuario:id,nombre')
             ->when($desde, fn($q) => $q->whereDate('fecha', '>=', $desde))
             ->when($hasta, fn($q) => $q->whereDate('fecha', '<=', $hasta))
@@ -61,8 +63,10 @@ class TarjetaCreditoController extends ApiController
                 'tipo' => 'cargo', 'id' => $c->id, 'fecha' => $c->fecha->toDateString(), 'monto' => (float) $c->monto,
                 'descripcion' => $c->descripcion, 'origen' => $c->origen, 'anulado' => (bool) $c->anulado,
                 'usuario' => $c->usuario?->nombre, 'creado' => $c->created_at?->toDateTimeString(),
+                'pendiente' => isset($estado[$c->id]) ? $estado[$c->id]['pendiente'] : null,
+                'aplicado'  => isset($estado[$c->id]) ? $estado[$c->id]['aplicado'] : null,
             ]);
-        $pagos = $tarjeta->pagos()->with('usuario:id,nombre')
+        $pagos = $tarjeta->pagos()->with(['usuario:id,nombre', 'aplicaciones.cargo:id,descripcion,fecha'])
             ->when($desde, fn($q) => $q->whereDate('fecha', '>=', $desde))
             ->when($hasta, fn($q) => $q->whereDate('fecha', '<=', $hasta))
             ->get()->map(fn($p) => [
@@ -70,6 +74,9 @@ class TarjetaCreditoController extends ApiController
                 'descripcion' => 'Pago al banco' . ($p->referencia ? " · ref. {$p->referencia}" : '') . ($p->observaciones ? " · {$p->observaciones}" : ''),
                 'origen' => $p->metodo_pago . ($p->desde_caja ? ' (caja)' : ''), 'anulado' => (bool) $p->anulado,
                 'usuario' => $p->usuario?->nombre, 'creado' => $p->created_at?->toDateTimeString(),
+                'aplicado_a' => $p->aplicaciones->map(fn($a) => [
+                    'cargo_id' => $a->cargo_tarjeta_id, 'descripcion' => $a->cargo?->descripcion, 'monto' => (float) $a->monto,
+                ])->values(),
             ]);
 
         $saldo = $saldoInicial;
@@ -86,6 +93,19 @@ class TarjetaCreditoController extends ApiController
         ]);
     }
 
+    /** Cargos que todavía tienen algo por pagar (para aplicarles un pago). */
+    public function cargosPendientes(Request $request, TarjetaCredito $tarjeta): JsonResponse
+    {
+        $this->verificar($request, $tarjeta);
+        $pendientes = collect($this->tarjetas->estadoCargos($tarjeta))->filter(fn($e) => $e['pendiente'] > 0);
+        $cargos = $tarjeta->cargos()->whereIn('id', $pendientes->keys())->orderBy('fecha')->orderBy('id')->get()
+            ->map(fn($c) => [
+                'id' => $c->id, 'fecha' => $c->fecha->toDateString(), 'descripcion' => $c->descripcion, 'origen' => $c->origen,
+                'monto' => (float) $c->monto, 'aplicado' => $pendientes[$c->id]['aplicado'], 'pendiente' => $pendientes[$c->id]['pendiente'],
+            ]);
+        return $this->success($cargos->values());
+    }
+
     public function pagar(Request $request, TarjetaCredito $tarjeta): JsonResponse
     {
         $this->verificar($request, $tarjeta);
@@ -97,6 +117,9 @@ class TarjetaCreditoController extends ApiController
             'cuenta_bancaria_id' => ['nullable', 'integer'],
             'referencia'    => ['nullable', 'string', 'max:100'],
             'observaciones' => ['nullable', 'string', 'max:500'],
+            'aplicaciones'  => ['nullable', 'array', 'max:200'],
+            'aplicaciones.*.cargo_tarjeta_id' => ['required', 'integer'],
+            'aplicaciones.*.monto'            => ['required', 'numeric', 'min:0'],
         ]);
         try {
             DB::transaction(fn() => $this->tarjetas->registrarPago($tarjeta, $datos, $request->user()->id));

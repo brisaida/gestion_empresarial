@@ -304,6 +304,22 @@ export interface MovimientoTarjeta {
   anulado: boolean
   usuario?: string | null
   saldo: number
+  /** Cargos: cuánto falta por pagar y cuánto se ha cubierto (null en anulados y créditos). */
+  pendiente?: number | null
+  aplicado?: number | null
+  /** Pagos: a qué cargos se aplicó (vacío = pago general, cubre lo más antiguo). */
+  aplicado_a?: { cargo_id: number; descripcion: string | null; monto: number }[]
+}
+
+/** Cargo de tarjeta que todavía tiene algo por pagar. */
+export interface CargoPendienteTarjeta {
+  id: number
+  fecha: string
+  descripcion: string
+  origen: string
+  monto: number
+  aplicado: number
+  pendiente: number
 }
 
 // ── Bancos ───────────────────────────────────────────────────────────────

@@ -184,6 +184,25 @@ class BancosTest extends TestCase
         $this->getJson("/api/cuentas-por-cobrar?empresa_id={$this->empresaId}")->assertOk();
     }
 
+    public function test_finanzas_puede_ver_la_factura_pero_no_la_de_otra_empresa(): void
+    {
+        $v = $this->vender(['condicion' => 'credito', 'cliente_id' => DB::table('clientes')->insertGetId(['empresa_id' => $this->empresaId, 'nombre' => 'X', 'activo' => true])]);
+
+        $rol = Rol::create(['nombre' => 'Contador', 'modulos' => ['finanzas']]);
+        $contador = User::create(['nombre' => 'Contador', 'correo' => 'f@f.com', 'password' => 'x']);
+        DB::table('usuarios_empresas')->insert(['usuario_id' => $contador->id, 'empresa_id' => $this->empresaId, 'rol_id' => $rol->id, 'activo' => true]);
+        $this->actingAs($contador);
+        $this->getJson("/api/ventas/{$v['id']}?empresa_id={$this->empresaId}")->assertOk()->assertJsonPath('data.id', $v['id'])->assertJsonCount(1, 'data.detalles');
+
+        // Usuario de otra empresa: no la ve aunque tenga finanzas
+        $otra = DB::table('empresas')->insertGetId(['nombre' => 'Otra', 'nombre_legal' => 'Otra SA']);
+        $ajeno = User::create(['nombre' => 'Ajeno', 'correo' => 'z@z.com', 'password' => 'x']);
+        DB::table('usuarios_empresas')->insert(['usuario_id' => $ajeno->id, 'empresa_id' => $otra, 'rol_id' => $rol->id, 'activo' => true]);
+        $this->actingAs($ajeno);
+        $this->getJson("/api/ventas/{$v['id']}?empresa_id={$otra}")->assertNotFound();
+        $this->getJson("/api/ventas/{$v['id']}")->assertNotFound();
+    }
+
     public function test_apartados_restan_del_disponible_sin_tocar_el_saldo_y_quedan_en_bitacora(): void
     {
         $c = $this->cuenta(['saldo_inicial' => 65175.10]);

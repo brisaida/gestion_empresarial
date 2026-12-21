@@ -164,8 +164,9 @@ class VentaController extends ApiController
         return $this->created(new VentaResource($venta));
     }
 
-    public function show(Venta $venta): JsonResponse
+    public function show(Request $request, Venta $venta): JsonResponse
     {
+        abort_unless($request->user()->tienePermiso($venta->empresa_id, 'ventas|finanzas'), 404);
         $venta->load([
             'cliente', 'bodega', 'usuario', 'canceladaPor', 'abonos.usuario',
             'detalles' => fn($q) => $q->withSum('devueltos as cantidad_devuelta', 'cantidad'),

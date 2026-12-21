@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AplicacionPagoTarjeta;
 use App\Models\CargoTarjeta;
 use App\Models\Compra;
 use App\Models\DevolucionCompra;
@@ -194,21 +195,97 @@ class TarjetaService
         CargoTarjeta::where('gasto_id', $g->id)->where('anulado', false)->update(['anulado' => true]);
     }
 
+    /* ── Qué cargos están pagados ──────────────────────────────────── */
+    /**
+     * Cuánto se ha pagado y cuánto falta de cada cargo de la tarjeta (sin anulados, monto > 0).
+     * Primero cuentan los pagos aplicados a un cargo concreto; lo que sobra de los pagos y los
+     * créditos (cargos negativos) cubren los cargos más antiguos primero.
+     *
+     * @return array<int, array{aplicado: float, pendiente: float}>  por id de cargo
+     */
+    public function estadoCargos(TarjetaCredito $t): array
+    {
+        $cargos = CargoTarjeta::where('tarjeta_credito_id', $t->id)->where('anulado', false)
+            ->orderBy('fecha')->orderBy('id')->get(['id', 'monto']);
+        $positivos = $cargos->filter(fn($c) => (float) $c->monto > 0);
+        $creditos  = -(float) $cargos->filter(fn($c) => (float) $c->monto < 0)->sum('monto');
+        $pagado    = (float) PagoTarjeta::where('tarjeta_credito_id', $t->id)->where('anulado', false)->sum('monto');
+
+        $aplicadoPorCargo = AplicacionPagoTarjeta::whereIn('cargo_tarjeta_id', $positivos->pluck('id'))
+            ->whereHas('pago', fn($q) => $q->where('anulado', false))
+            ->groupBy('cargo_tarjeta_id')->selectRaw('cargo_tarjeta_id, sum(monto) as total')
+            ->pluck('total', 'cargo_tarjeta_id');
+
+        $estado = [];
+        $usado  = 0.0;
+        foreach ($positivos as $c) {
+            $aplicado = min((float) $c->monto, (float) ($aplicadoPorCargo[$c->id] ?? 0));
+            $usado += $aplicado;
+            $estado[$c->id] = ['aplicado' => $aplicado, 'monto' => (float) $c->monto];
+        }
+
+        // Lo que queda libre de los pagos, más los créditos, cubre lo más antiguo primero
+        $libre = round(max(0, $pagado - $usado) + $creditos, 2);
+        foreach ($estado as $id => $e) {
+            $falta = round($e['monto'] - $e['aplicado'], 2);
+            $cubre = min($falta, $libre);
+            $libre = round($libre - $cubre, 2);
+            $aplicado = round($e['aplicado'] + $cubre, 2);
+            $estado[$id] = ['aplicado' => $aplicado, 'pendiente' => round($e['monto'] - $aplicado, 2)];
+        }
+
+        return $estado;
+    }
+
     /* ── Pagos al banco y cargos manuales ─────────────────────────── */
+    /**
+     * $datos['aplicaciones'] (opcional): [['cargo_tarjeta_id' => id, 'monto' => x], …]
+     * para aplicar el pago a cargos concretos. Lo que no se aplique cubre lo más antiguo.
+     *
+     * @throws DomainException si un cargo no es de la tarjeta o se aplica más de lo que falta
+     */
     public function registrarPago(TarjetaCredito $t, array $datos, int $usuarioId): PagoTarjeta
     {
         $metodo = $datos['metodo_pago'] ?? 'transferencia';
+        $monto  = round((float) $datos['monto'], 2);
+        $aplicaciones = collect($datos['aplicaciones'] ?? [])
+            ->map(fn($a) => ['cargo_tarjeta_id' => (int) $a['cargo_tarjeta_id'], 'monto' => round((float) $a['monto'], 2)])
+            ->filter(fn($a) => $a['monto'] > 0)
+            ->groupBy('cargo_tarjeta_id')->map(fn($g, $id) => ['cargo_tarjeta_id' => (int) $id, 'monto' => round($g->sum('monto'), 2)])
+            ->values();
+
+        if ($aplicaciones->isNotEmpty()) {
+            if (round($aplicaciones->sum('monto'), 2) > $monto) {
+                throw new DomainException('Lo aplicado a los cargos (L ' . number_format($aplicaciones->sum('monto'), 2) . ') es más que el monto del pago.');
+            }
+            $estado = $this->estadoCargos($t);
+            $cargos = CargoTarjeta::whereIn('id', $aplicaciones->pluck('cargo_tarjeta_id'))->get()->keyBy('id');
+            foreach ($aplicaciones as $a) {
+                $c = $cargos[$a['cargo_tarjeta_id']] ?? null;
+                if (! $c || (int) $c->tarjeta_credito_id !== $t->id || $c->anulado || (float) $c->monto <= 0) {
+                    throw new DomainException('Uno de los cargos elegidos no es de esta tarjeta o está anulado.');
+                }
+                $falta = $estado[$c->id]['pendiente'] ?? 0;
+                if ($a['monto'] > $falta + 0.001) {
+                    throw new DomainException("Al cargo \"{$c->descripcion}\" solo le falta L " . number_format($falta, 2) . '.');
+                }
+            }
+        }
+
         $pago = PagoTarjeta::create([
             'empresa_id'         => $t->empresa_id,
             'tarjeta_credito_id' => $t->id,
             'usuario_id'         => $usuarioId,
             'fecha'              => $datos['fecha'] ?? today()->toDateString(),
-            'monto'              => round((float) $datos['monto'], 2),
+            'monto'              => $monto,
             'metodo_pago'        => $metodo,
             'desde_caja'         => $metodo === 'efectivo' && (bool) ($datos['desde_caja'] ?? false),
             'referencia'         => $datos['referencia'] ?? null,
             'observaciones'      => $datos['observaciones'] ?? null,
         ]);
+        foreach ($aplicaciones as $a) {
+            $pago->aplicaciones()->create($a);
+        }
         app(BancoService::class)->registrarPagoTarjeta($pago, $datos['cuenta_bancaria_id'] ?? null, $usuarioId);
         return $pago;
     }

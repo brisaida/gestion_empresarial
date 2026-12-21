@@ -30,6 +30,7 @@ import VentasPage               from '@/pages/sales/VentasPage'
 import HistorialVentasPage      from '@/pages/sales/HistorialVentasPage'
 import CierreCajaPage           from '@/pages/sales/CierreCajaPage'
 import CuentasPorCobrarPage     from '@/pages/sales/CuentasPorCobrarPage'
+import FacturaPage              from '@/pages/documentos/FacturaPage'
 import DevolucionesPage         from '@/pages/sales/DevolucionesPage'
 import TrasladosPage             from '@/pages/transfers/TrasladosPage'
 import HistorialTrasladosPage   from '@/pages/transfers/HistorialTrasladosPage'
@@ -91,7 +92,10 @@ export default function App() {
               <Route path="compras"            element={<Guard perm="compras"><ComprasPage /></Guard>} />
               <Route path="compras/historial" element={<Guard perm="compras"><HistorialComprasPage /></Guard>} />
               <Route path="cuentas-por-pagar" element={<Guard perm="finanzas"><CuentasPorPagarPage /></Guard>} />
+              <Route path="cuentas-por-pagar/proveedores/:proveedorId" element={<Guard perm="finanzas"><CuentasPorPagarPage /></Guard>} />
+              <Route path="compras/:id"       element={<Guard perm="compras|finanzas"><FacturaPage key="compra" tipo="compra" /></Guard>} />
               <Route path="tarjetas-credito"  element={<Guard perm="finanzas"><TarjetasCreditoPage /></Guard>} />
+              <Route path="tarjetas-credito/:id" element={<Guard perm="finanzas"><TarjetasCreditoPage /></Guard>} />
               <Route path="bancos"            element={<Guard perm="finanzas"><BancosPage /></Guard>} />
               <Route path="gastos"            element={<Guard perm="finanzas"><GastosPage /></Guard>} />
               <Route path="compras/devoluciones" element={<Guard perm="compras"><DevolucionesPage key="proveedores" tipo="proveedores" /></Guard>} />
@@ -106,6 +110,8 @@ export default function App() {
               <Route path="ventas/historial"       element={<Guard perm="ventas"><HistorialVentasPage /></Guard>} />
               <Route path="caja"                   element={<Guard perm="ventas"><CierreCajaPage /></Guard>} />
               <Route path="cuentas-por-cobrar"     element={<Guard perm="finanzas"><CuentasPorCobrarPage /></Guard>} />
+              <Route path="cuentas-por-cobrar/clientes/:clienteId" element={<Guard perm="finanzas"><CuentasPorCobrarPage /></Guard>} />
+              <Route path="ventas/:id"             element={<Guard perm="ventas|finanzas"><FacturaPage key="venta" tipo="venta" /></Guard>} />
               <Route path="ventas/devoluciones"    element={<Guard perm="ventas"><DevolucionesPage key="clientes" tipo="clientes" /></Guard>} />
               <Route path="reportes/ingresos"      element={<Guard perm="reportes"><ReportesIngresosPage /></Guard>} />
               <Route path="reportes/productos"     element={<Guard perm="reportes"><ReportesProductosPage /></Guard>} />

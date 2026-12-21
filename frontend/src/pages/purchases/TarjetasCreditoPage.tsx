@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CreditCard, Plus, Pencil, Banknote, ListOrdered, ReceiptText, Ban, Loader2, CalendarClock } from 'lucide-react'
+import { CreditCard, Plus, Pencil, Banknote, ListOrdered, ReceiptText, Ban, Loader2, CalendarClock, HandCoins, ArrowLeft } from 'lucide-react'
 import { useAuth } from '@/stores/authStore'
 import { tarjetasApi } from '@/api/recursos'
 import Button from '@/components/ui/Button'
@@ -10,7 +11,7 @@ import Badge from '@/components/ui/Badge'
 import { useToast } from '@/components/ui/Toast'
 import { formatCurrency, formatDate, getAxiosError, todayISO, cn } from '@/lib/utils'
 import CuentaSelect from '@/components/tarjetas/CuentaSelect'
-import type { TarjetaCredito } from '@/types'
+import type { CargoPendienteTarjeta, TarjetaCredito } from '@/types'
 
 const ORIGEN: Record<string, string> = {
   requisicion: 'Requisición', compra: 'Compra', pago_proveedor: 'Pago a proveedor', devolucion: 'Devolución', gasto: 'Gasto', manual: 'Manual',
@@ -21,15 +22,73 @@ export default function TarjetasCreditoPage() {
   const empresaId = state.empresaActiva?.id ?? 0
   const [todas, setTodas]       = useState(false)
   const [editar, setEditar]     = useState<TarjetaCredito | 'nueva' | null>(null)
-  const [pagar, setPagar]       = useState<TarjetaCredito | null>(null)
+  const [pagar, setPagar]       = useState<{ tarjeta: TarjetaCredito; cargoId?: number } | null>(null)
   const [cargo, setCargo]       = useState<TarjetaCredito | null>(null)
-  const [movs, setMovs]         = useState<TarjetaCredito | null>(null)
+  // Los movimientos de una tarjeta son su propia página: /tarjetas-credito/:id
+  const navigate = useNavigate()
+  const { id } = useParams()
+  const tarjetaId = id ? Number(id) : null
+  const conDesactivadas = todas || tarjetaId !== null
 
   const { data: tarjetas = [], isLoading } = useQuery({
-    queryKey: ['tarjetas', empresaId, 'pantalla', todas],
-    queryFn:  () => tarjetasApi.list(empresaId, todas).then(r => r.data.data),
+    queryKey: ['tarjetas', empresaId, 'pantalla', conDesactivadas],
+    queryFn:  () => tarjetasApi.list(empresaId, conDesactivadas).then(r => r.data.data),
     enabled:  empresaId > 0,
   })
+
+  const modales = (
+    <>
+      <Modal open={!!editar} onClose={() => setEditar(null)} title={editar === 'nueva' ? 'Nueva tarjeta de crédito' : 'Editar tarjeta'} size="md">
+        {editar && <FormTarjeta key={editar === 'nueva' ? 'n' : editar.id} tarjeta={editar === 'nueva' ? null : editar} empresaId={empresaId} onClose={() => setEditar(null)} />}
+      </Modal>
+      <Modal open={!!cargo} onClose={() => setCargo(null)} title="Otro cargo a la tarjeta" size="sm">
+        {cargo && <FormCargo key={cargo.id} tarjeta={cargo} onClose={() => setCargo(null)} />}
+      </Modal>
+      <Modal open={!!pagar} onClose={() => setPagar(null)} title="Pago de tarjeta al banco" size="lg">
+        {pagar && <FormPago key={`${pagar.tarjeta.id}-${pagar.cargoId ?? ''}`} tarjeta={pagar.tarjeta} cargoInicial={pagar.cargoId} onClose={() => setPagar(null)} />}
+      </Modal>
+    </>
+  )
+
+  /* ── Página: movimientos de una tarjeta ─────────────────────────── */
+  if (tarjetaId !== null) {
+    const t = tarjetas.find(x => x.id === tarjetaId)
+    return (
+      <div className="space-y-4 max-w-6xl mx-auto">
+        <button type="button" onClick={() => navigate('/tarjetas-credito')} className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--cp)] hover:underline">
+          <ArrowLeft size={15} /> Tarjetas de crédito
+        </button>
+        {isLoading ? (
+          <div className="flex justify-center py-14"><Loader2 className="animate-spin text-[var(--cp)]" /></div>
+        ) : !t ? (
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm py-14 text-center text-sm text-[#5F6B7A]">No se encontró la tarjeta en esta empresa.</div>
+        ) : (
+          <>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-xl flex items-center justify-center text-white shrink-0"
+                  style={{ background: 'linear-gradient(135deg, var(--cs) 0%, var(--cp) 100%)' }}>
+                  <CreditCard size={20} />
+                </div>
+                <div className="min-w-0">
+                  <h1 className="text-xl font-bold text-[var(--cs)] truncate">{t.banco} · {t.nombre} <span className="font-mono text-base font-normal text-[#5F6B7A]">•••• {t.ultimos4}</span></h1>
+                  <p className="text-sm text-[#5F6B7A]">Movimientos{!t.activo && ' · Desactivada'}</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" icon={<Banknote size={14} />} onClick={() => setPagar({ tarjeta: t })} disabled={!t.activo}>Pagar al banco</Button>
+                <Button size="sm" variant="secondary" icon={<ReceiptText size={14} />} onClick={() => setCargo(t)} disabled={!t.activo}>Otro cargo</Button>
+              </div>
+            </div>
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+              <Movimientos key={t.id} tarjeta={t} onAbonar={cargoId => setPagar({ tarjeta: t, cargoId })} />
+            </div>
+          </>
+        )}
+        {modales}
+      </div>
+    )
+  }
 
   const total = tarjetas.filter(t => t.activo).reduce((s, t) => s + t.saldo, 0)
 
@@ -117,8 +176,8 @@ export default function TarjetasCreditoPage() {
                 )}
 
                 <div className="flex flex-wrap gap-2 pt-2 border-t border-gray-100 mt-auto">
-                  <Button size="sm" variant="secondary" icon={<ListOrdered size={14} />} onClick={() => setMovs(t)}>Movimientos</Button>
-                  <Button size="sm" icon={<Banknote size={14} />} onClick={() => setPagar(t)} disabled={!t.activo}>Pagar al banco</Button>
+                  <Button size="sm" variant="secondary" icon={<ListOrdered size={14} />} onClick={() => navigate(`/tarjetas-credito/${t.id}`)}>Movimientos</Button>
+                  <Button size="sm" icon={<Banknote size={14} />} onClick={() => setPagar({ tarjeta: t })} disabled={!t.activo}>Pagar al banco</Button>
                   <Button size="sm" variant="secondary" icon={<ReceiptText size={14} />} onClick={() => setCargo(t)} disabled={!t.activo}>Otro cargo</Button>
                 </div>
               </div>
@@ -127,18 +186,7 @@ export default function TarjetasCreditoPage() {
         </div>
       )}
 
-      <Modal open={!!editar} onClose={() => setEditar(null)} title={editar === 'nueva' ? 'Nueva tarjeta de crédito' : 'Editar tarjeta'} size="md">
-        {editar && <FormTarjeta key={editar === 'nueva' ? 'n' : editar.id} tarjeta={editar === 'nueva' ? null : editar} empresaId={empresaId} onClose={() => setEditar(null)} />}
-      </Modal>
-      <Modal open={!!pagar} onClose={() => setPagar(null)} title="Pago de tarjeta al banco" size="md">
-        {pagar && <FormPago key={pagar.id} tarjeta={pagar} onClose={() => setPagar(null)} />}
-      </Modal>
-      <Modal open={!!cargo} onClose={() => setCargo(null)} title="Otro cargo a la tarjeta" size="sm">
-        {cargo && <FormCargo key={cargo.id} tarjeta={cargo} onClose={() => setCargo(null)} />}
-      </Modal>
-      <Modal open={!!movs} onClose={() => setMovs(null)} title={movs ? `Movimientos · ${movs.etiqueta}` : ''} size="xl">
-        {movs && <Movimientos key={movs.id} tarjeta={movs} />}
-      </Modal>
+      {modales}
     </div>
   )
 }
@@ -148,6 +196,7 @@ function useRefrescar() {
   return () => {
     qc.invalidateQueries({ queryKey: ['tarjetas'] })
     qc.invalidateQueries({ queryKey: ['tarjeta-movs'] })
+    qc.invalidateQueries({ queryKey: ['tarjeta-pendientes'] })
     qc.invalidateQueries({ queryKey: ['caja-actual'] })
     qc.invalidateQueries({ queryKey: ['cuentas-banco'] })
   }
@@ -201,10 +250,33 @@ function FormTarjeta({ tarjeta, empresaId, onClose }: { tarjeta: TarjetaCredito 
   )
 }
 
-function FormPago({ tarjeta, onClose }: { tarjeta: TarjetaCredito; onClose: () => void }) {
+function FormPago({ tarjeta, cargoInicial, onClose }: { tarjeta: TarjetaCredito; cargoInicial?: number; onClose: () => void }) {
   const refrescar = useRefrescar()
   const toast = useToast()
-  const [monto, setMonto]   = useState(tarjeta.saldo > 0 ? tarjeta.saldo.toFixed(2) : '')
+  const [monto, setMonto]   = useState(!cargoInicial && tarjeta.saldo > 0 ? tarjeta.saldo.toFixed(2) : '')
+  // Aplicar el pago a cargos concretos: id de cargo → monto (texto del input)
+  const [aplicar, setAplicar] = useState(!!cargoInicial)
+  const [sel, setSel]         = useState<Record<number, string>>({})
+  const { data: pendientes = [], isLoading: cargandoPend } = useQuery({
+    queryKey: ['tarjeta-pendientes', tarjeta.id],
+    queryFn: () => tarjetasApi.cargosPendientes(tarjeta.id).then(r => r.data.data),
+  })
+  const [iniciado, setIniciado] = useState(false)
+  if (cargoInicial && !iniciado && pendientes.length > 0) {
+    const c = pendientes.find(x => x.id === cargoInicial)
+    if (c) { setSel({ [c.id]: c.pendiente.toFixed(2) }); setMonto(c.pendiente.toFixed(2)) }
+    setIniciado(true)
+  }
+  const totalAplicado = Object.values(sel).reduce((t, v) => t + (Number(v) || 0), 0)
+  const cambiarSel = (nuevo: Record<number, string>) => {
+    setSel(nuevo)
+    setMonto(Object.values(nuevo).reduce((t, v) => t + (Number(v) || 0), 0).toFixed(2))
+  }
+  const marcar = (c: CargoPendienteTarjeta) => {
+    const nuevo = { ...sel }
+    if (c.id in nuevo) delete nuevo[c.id]; else nuevo[c.id] = c.pendiente.toFixed(2)
+    cambiarSel(nuevo)
+  }
   const [fecha, setFecha]   = useState(todayISO())
   const [metodo, setMetodo] = useState<'transferencia' | 'efectivo' | 'debito' | 'cheque'>('transferencia')
   const [caja, setCaja]     = useState(false)
@@ -219,16 +291,72 @@ function FormPago({ tarjeta, onClose }: { tarjeta: TarjetaCredito; onClose: () =
       cuenta_bancaria_id: metodo !== 'efectivo' && cuentaId ? Number(cuentaId) : null,
       monto: Number(monto), fecha, metodo_pago: metodo, desde_caja: metodo === 'efectivo' && caja,
       referencia: ref.trim() || null, observaciones: obs.trim() || null,
+      aplicaciones: aplicar ? Object.entries(sel).map(([id, m]) => ({ cargo_tarjeta_id: Number(id), monto: Number(m) || 0 })).filter(a => a.monto > 0) : [],
     }),
     onSuccess: () => { refrescar(); toast.success(`Pago de ${formatCurrency(Number(monto))} registrado.`); onClose() },
     onError: err => setError(getAxiosError(err)),
   })
 
   return (
-    <form onSubmit={e => { e.preventDefault(); if (!(Number(monto) > 0)) { setError('Escribe el monto.'); return } guardar.mutate() }} className="space-y-4">
+    <form onSubmit={e => {
+      e.preventDefault()
+      if (!(Number(monto) > 0)) { setError('Escribe el monto.'); return }
+      if (aplicar && totalAplicado > Number(monto) + 0.001) { setError('Lo aplicado a los cargos es más que el monto del pago.'); return }
+      guardar.mutate()
+    }} className="space-y-4">
       <div className="flex justify-between px-4 py-3 rounded-xl bg-[#F4F7FA] text-sm">
         <span className="font-semibold text-[var(--cs)]">{tarjeta.etiqueta}</span>
         <span>Se debe <strong>{formatCurrency(tarjeta.saldo)}</strong></span>
+      </div>
+
+      <div className="rounded-xl border border-gray-200">
+        <div className="grid grid-cols-2 gap-1 p-1 bg-[#F4F7FA] rounded-t-xl border-b border-gray-200">
+          {([[false, 'Pago general'], [true, 'Aplicar a cargos']] as const).map(([k, l]) => (
+            <button key={l} type="button" onClick={() => { setAplicar(k); if (!k) setSel({}) }}
+              className={cn('py-1.5 rounded-md text-sm font-semibold transition-all', aplicar === k ? 'bg-white text-[var(--cp)] shadow-sm' : 'text-[#5F6B7A]')}>
+              {l}
+            </button>
+          ))}
+        </div>
+        {!aplicar ? (
+          <p className="px-3 py-2.5 text-xs text-[#5F6B7A]">El pago cubre los cargos <strong>más antiguos primero</strong>.</p>
+        ) : cargandoPend ? (
+          <div className="flex justify-center py-4"><Loader2 size={16} className="animate-spin text-[var(--cp)]" /></div>
+        ) : pendientes.length === 0 ? (
+          <p className="px-3 py-2.5 text-xs text-[#5F6B7A]">No hay cargos pendientes en esta tarjeta.</p>
+        ) : (
+          <div className="max-h-60 overflow-y-auto divide-y divide-gray-50">
+            {pendientes.map(c => {
+              const activo = c.id in sel
+              return (
+                <div key={c.id} className={cn('flex items-center gap-3 px-3 py-2 text-sm', activo && 'bg-[var(--cp)]/5')}>
+                  <input type="checkbox" checked={activo} onChange={() => marcar(c)} className="rounded accent-[var(--cp)] shrink-0" aria-label={`Aplicar a ${c.descripcion}`} />
+                  <button type="button" onClick={() => marcar(c)} className="min-w-0 flex-1 text-left">
+                    <p className="text-[var(--cs)] truncate">{c.descripcion}</p>
+                    <p className="text-[11px] text-[#5F6B7A]">
+                      {formatDate(c.fecha)} · {ORIGEN[c.origen] ?? c.origen} · falta <strong>{formatCurrency(c.pendiente)}</strong>
+                      {c.aplicado > 0 && ` de ${formatCurrency(c.monto)}`}
+                    </p>
+                  </button>
+                  {activo && (
+                    <input type="number" step="0.01" min="0.01" max={c.pendiente} value={sel[c.id]} aria-label="Monto a aplicar"
+                      onChange={e => cambiarSel({ ...sel, [c.id]: e.target.value })}
+                      className={cn('w-28 rounded-lg border px-2 py-1 text-right text-sm tabular-nums', Number(sel[c.id]) > c.pendiente + 0.001 ? 'border-red-400 bg-red-50' : 'border-gray-200')} />
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+        {aplicar && totalAplicado > 0 && (
+          <div className="flex justify-between px-3 py-2 text-xs border-t border-gray-100 text-[#5F6B7A]">
+            <span>Aplicado a {Object.keys(sel).length} cargo{Object.keys(sel).length === 1 ? '' : 's'}</span>
+            <span className="tabular-nums font-semibold text-[var(--cs)]">{formatCurrency(totalAplicado)}</span>
+          </div>
+        )}
+        {aplicar && Number(monto) > totalAplicado + 0.001 && totalAplicado > 0 && (
+          <p className="px-3 pb-2 text-[11px] text-[#5F6B7A]">Los {formatCurrency(Number(monto) - totalAplicado)} restantes cubren los cargos más antiguos.</p>
+        )}
       </div>
       <div className="grid grid-cols-2 gap-4">
         <Input label="Monto pagado (L) *" type="number" step="0.01" min="0.01" value={monto} autoFocus onChange={e => setMonto(e.target.value)} />
@@ -298,7 +426,7 @@ function FormCargo({ tarjeta, onClose }: { tarjeta: TarjetaCredito; onClose: () 
   )
 }
 
-function Movimientos({ tarjeta }: { tarjeta: TarjetaCredito }) {
+function Movimientos({ tarjeta, onAbonar }: { tarjeta: TarjetaCredito; onAbonar: (cargoId: number) => void }) {
   const refrescar = useRefrescar()
   const toast = useToast()
   const [desde, setDesde] = useState(tarjeta.ultimo_corte ?? '')
@@ -335,7 +463,7 @@ function Movimientos({ tarjeta }: { tarjeta: TarjetaCredito }) {
         <Dato l="Saldo anterior" v={data?.saldo_inicial ?? 0} />
         <Dato l="Cargos" v={cargos} />
         <Dato l="Pagos" v={pagos} verde />
-        <Dato l="Se debe hoy" v={tarjeta.saldo} fuerte />
+        <Dato l="Se debe hoy" v={data?.tarjeta.saldo ?? tarjeta.saldo} fuerte />
       </div>
 
       {isLoading ? (
@@ -343,9 +471,9 @@ function Movimientos({ tarjeta }: { tarjeta: TarjetaCredito }) {
       ) : (data?.movimientos.length ?? 0) === 0 ? (
         <p className="text-sm text-center text-[#5F6B7A] py-8">Sin movimientos en este período.</p>
       ) : (
-        <div className="border border-gray-100 rounded-lg overflow-hidden max-h-[55vh] overflow-y-auto">
+        <div className="border border-gray-100 rounded-lg overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-[#F4F7FA] text-[10px] uppercase tracking-wider text-[#5F6B7A] sticky top-0">
+            <thead className="bg-[#F4F7FA] text-[10px] uppercase tracking-wider text-[#5F6B7A]">
               <tr><th className="px-3 py-2 text-left">Fecha</th><th className="px-3 py-2 text-left">Detalle</th><th className="px-3 py-2 text-right">Cargo</th><th className="px-3 py-2 text-right">Pago</th><th className="px-3 py-2 text-right">Saldo</th><th /></tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -355,11 +483,19 @@ function Movimientos({ tarjeta }: { tarjeta: TarjetaCredito }) {
                   <td className="px-3 py-2">
                     <p className={cn('text-[var(--cs)]', m.anulado && 'line-through')}>{m.descripcion}</p>
                     <p className="text-[10px] text-[#5F6B7A]">{m.tipo === 'cargo' ? (ORIGEN[m.origen] ?? m.origen) : m.origen}{m.usuario ? ` · ${m.usuario}` : ''}{m.anulado ? ' · ANULADO' : ''}</p>
+                    {m.tipo === 'cargo' && !m.anulado && m.pendiente != null && <EstadoCargo m={m} />}
+                    {m.tipo === 'pago' && (m.aplicado_a?.length ?? 0) > 0 && (
+                      <p className="text-[10px] text-[var(--cp)]">Aplicado a: {m.aplicado_a!.map(a => `${a.descripcion ?? 'cargo'} (${formatCurrency(a.monto)})`).join(' · ')}</p>
+                    )}
                   </td>
                   <td className="px-3 py-2 text-right font-medium text-[var(--cs)]">{m.tipo === 'cargo' ? formatCurrency(m.monto) : ''}</td>
                   <td className="px-3 py-2 text-right font-medium text-emerald-600">{m.tipo === 'pago' ? formatCurrency(m.monto) : ''}</td>
                   <td className="px-3 py-2 text-right font-semibold text-[var(--cs)]">{formatCurrency(m.saldo)}</td>
-                  <td className="px-2 py-2 text-right">
+                  <td className="px-2 py-2 text-right whitespace-nowrap">
+                    {m.tipo === 'cargo' && !m.anulado && (m.pendiente ?? 0) > 0 && tarjeta.activo && (
+                      <button onClick={() => onAbonar(m.id)} title="Abonar a este cargo"
+                        className="p-1 rounded text-[var(--cp)] hover:bg-[var(--cp)]/10"><HandCoins size={13} /></button>
+                    )}
                     {!m.anulado && (m.tipo === 'pago' || m.origen === 'manual') && (
                       <button onClick={() => { if (confirm('¿Anular este movimiento?')) anular.mutate(m) }} title="Anular"
                         className="p-1 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Ban size={13} /></button>
@@ -374,6 +510,13 @@ function Movimientos({ tarjeta }: { tarjeta: TarjetaCredito }) {
       <p className="text-[11px] text-[#5F6B7A]">Los cargos de requisiciones y compras se corrigen desde el documento: al cancelarlo o cambiar su forma de pago, el cargo se anula solo.</p>
     </div>
   )
+}
+
+function EstadoCargo({ m }: { m: { monto: number; pendiente?: number | null; aplicado?: number | null } }) {
+  const pendiente = m.pendiente ?? 0
+  if (pendiente <= 0) return <span className="mt-0.5 inline-block rounded-full bg-emerald-50 px-1.5 text-[10px] font-semibold text-emerald-700">Pagado</span>
+  if ((m.aplicado ?? 0) > 0) return <span className="mt-0.5 inline-block rounded-full bg-amber-50 px-1.5 text-[10px] font-semibold text-amber-700">Abonado · falta {formatCurrency(pendiente)}</span>
+  return <span className="mt-0.5 inline-block rounded-full bg-gray-100 px-1.5 text-[10px] font-semibold text-[#5F6B7A]">Pendiente</span>
 }
 
 function Dato({ l, v, verde, fuerte }: { l: string; v: number; verde?: boolean; fuerte?: boolean }) {

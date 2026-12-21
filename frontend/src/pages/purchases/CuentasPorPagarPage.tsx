@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Wallet, AlertTriangle, CalendarClock, Banknote, FileText, Ban, Loader2, Truck, Receipt, History } from 'lucide-react'
+import { Wallet, AlertTriangle, CalendarClock, Banknote, FileText, Ban, Loader2, Truck, Receipt, History, Eye, ArrowLeft } from 'lucide-react'
 import { useAuth } from '@/stores/authStore'
 import { cxpApi, comprasApi } from '@/api/recursos'
 import { Table, Pagination, type Column } from '@/components/ui/Table'
@@ -32,7 +33,12 @@ export default function CuentasPorPagarPage() {
   const [desde, setDesde]       = useState('')
   const [hasta, setHasta]       = useState('')
   const [pago, setPago]         = useState<PagoDestino | null>(null)
-  const [cuentaId, setCuentaId] = useState<number | null>(null)
+  // La cuenta con un proveedor es su propia página: /cuentas-por-pagar/proveedores/:proveedorId
+  const navigate = useNavigate()
+  const { proveedorId } = useParams()
+  const cuentaId = proveedorId ? Number(proveedorId) : null
+  const verCuenta = (id: number | null) => { if (id) navigate(`/cuentas-por-pagar/proveedores/${id}`) }
+  const verFactura = (compraId: number) => navigate(`/compras/${compraId}`)
   const [anularPago, setAnular] = useState<PagoCompra | null>(null)
 
   const { data: resumen, isLoading } = useQuery({
@@ -87,7 +93,7 @@ export default function CuentasPorPagarPage() {
     {
       key: 'nombre', header: 'Proveedor',
       cell: r => (
-        <button onClick={() => setCuentaId(r.proveedor_id)} className="text-left group">
+        <button onClick={() => verCuenta(r.proveedor_id)} className="text-left group">
           <p className="font-semibold text-[var(--cs)] group-hover:text-[var(--cp)] transition-colors">{r.nombre}</p>
           <p className="text-xs text-[#5F6B7A]">{r.facturas} factura{r.facturas !== 1 ? 's' : ''}{r.vence_primero ? ` · vence ${formatDate(r.vence_primero)}` : ''}</p>
         </button>
@@ -103,7 +109,7 @@ export default function CuentasPorPagarPage() {
       key: 'acciones', header: '', align: 'right', width: '180px',
       cell: r => (
         <div className="flex items-center justify-end gap-1">
-          <button onClick={() => setCuentaId(r.proveedor_id)}
+          <button onClick={() => verCuenta(r.proveedor_id)}
             className="flex items-center gap-1 px-2 py-1 rounded text-xs font-medium text-[#5F6B7A] hover:bg-gray-100">
             <FileText size={13} /> Detalle
           </button>
@@ -117,7 +123,9 @@ export default function CuentasPorPagarPage() {
   ]
 
   const colsFac: Column<Compra>[] = [
-    { key: 'numero', header: 'Factura', width: '130px', cell: r => <span className="font-mono text-sm font-bold text-[var(--cp)]">{r.numero_factura ?? `#${r.id}`}</span> },
+    { key: 'numero', header: 'Factura', width: '130px', cell: r => (
+      <button onClick={() => verFactura(r.id)} title="Ver factura" className="font-mono text-sm font-bold text-[var(--cp)] hover:underline">{r.numero_factura ?? `#${r.id}`}</button>
+    ) },
     { key: 'proveedor', header: 'Proveedor', cell: r => <span className="font-semibold text-[var(--cs)]">{r.proveedor?.nombre ?? '—'}</span> },
     { key: 'fecha', header: 'Fecha', align: 'center', cell: r => <span className="text-[#5F6B7A]">{formatDate(r.fecha_compra)}</span> },
     { key: 'vence', header: 'Vence', align: 'center', cell: r => <span className={r.estado_pago === 'vencida' ? 'text-red-600 font-semibold' : 'text-[#5F6B7A]'}>{formatDate(r.fecha_vencimiento)}</span> },
@@ -125,20 +133,30 @@ export default function CuentasPorPagarPage() {
     { key: 'saldo', header: 'Saldo', align: 'right', cell: r => <span className="font-bold text-[var(--cs)]">{formatCurrency(r.saldo_pendiente ?? 0)}</span> },
     { key: 'estado', header: 'Estado', align: 'center', width: '130px', cell: r => <EstadoPagoBadge venta={r} pendiente="Por pagar" /> },
     {
-      key: 'acciones', header: '', align: 'right', width: '100px',
-      cell: r => (r.saldo_pendiente ?? 0) > 0 && r.estado !== 'cancelada' ? (
-        <button onClick={() => pagarFactura(r)}
-          className="flex items-center gap-1 px-2 py-1 rounded text-xs font-semibold text-[var(--cp)] hover:bg-[var(--cp)]/10 ml-auto">
-          <Banknote size={13} /> Pagar
-        </button>
-      ) : null,
+      key: 'acciones', header: '', align: 'right', width: '160px',
+      cell: r => (
+        <div className="flex items-center justify-end gap-1">
+          <button onClick={() => verFactura(r.id)} title="Ver factura"
+            className="flex items-center gap-1 px-2 py-1 rounded text-xs font-medium text-[#5F6B7A] hover:bg-gray-100">
+            <Eye size={13} /> Ver
+          </button>
+          {(r.saldo_pendiente ?? 0) > 0 && r.estado !== 'cancelada' && (
+            <button onClick={() => pagarFactura(r)}
+              className="flex items-center gap-1 px-2 py-1 rounded text-xs font-semibold text-[var(--cp)] hover:bg-[var(--cp)]/10">
+              <Banknote size={13} /> Pagar
+            </button>
+          )}
+        </div>
+      ),
     },
   ]
 
   const colsPagos: Column<PagoCompra>[] = [
     { key: 'fecha', header: 'Fecha', width: '110px', cell: r => <span className="text-[#5F6B7A]">{formatDate(r.fecha)}</span> },
     { key: 'proveedor', header: 'Proveedor', cell: r => <span className="font-semibold text-[var(--cs)]">{r.proveedor ?? '—'}</span> },
-    { key: 'factura', header: 'Factura', cell: r => <span className="font-mono text-xs text-[var(--cp)]">{r.numero_factura ?? `#${r.compra_id}`}</span> },
+    { key: 'factura', header: 'Factura', cell: r => (
+      <button onClick={() => verFactura(r.compra_id)} title="Ver factura" className="font-mono text-xs text-[var(--cp)] hover:underline">{r.numero_factura ?? `#${r.compra_id}`}</button>
+    ) },
     {
       key: 'metodo', header: 'Forma de pago',
       cell: r => (
@@ -156,6 +174,87 @@ export default function CuentasPorPagarPage() {
         : <button onClick={() => setAnular(r)} title="Anular pago" className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Ban size={14} /></button>,
     },
   ]
+
+  const modales = (
+    <>
+      <Modal open={!!anularPago} onClose={() => setAnular(null)} title="Anular pago" size="sm">
+        {anularPago && (
+          <>
+            <p className="text-sm text-[#5F6B7A] mb-5">
+              ¿Anular el pago de <strong>{formatCurrency(anularPago.monto)}</strong> a la factura {anularPago.numero_factura ?? `#${anularPago.compra_id}`}?
+              El monto vuelve al saldo que le debes al proveedor{anularPago.desde_caja ? ' y deja de restarse en la caja' : ''}.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setAnular(null)}>Volver</Button>
+              <Button variant="danger" loading={anular.isPending} onClick={() => anular.mutate(anularPago.id)}>Anular pago</Button>
+            </div>
+          </>
+        )}
+      </Modal>
+
+      <PagoProveedorModal destino={pago} onClose={() => setPago(null)} />
+    </>
+  )
+
+  /* ── Página: cuenta con un proveedor ───────────────────────────── */
+  if (cuentaId !== null) {
+    return (
+      <div className="space-y-4 max-w-6xl mx-auto">
+        <button type="button" onClick={() => navigate('/cuentas-por-pagar')} className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--cp)] hover:underline">
+          <ArrowLeft size={15} /> Cuentas por pagar
+        </button>
+        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+          {!cuenta || cuenta.proveedor.id !== cuentaId ? (
+            <div className="flex justify-center py-10"><Loader2 className="animate-spin text-[var(--cp)]" /></div>
+          ) : (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div>
+                <p className="text-lg font-bold text-[var(--cs)]">{cuenta.proveedor.nombre}</p>
+                <p className="text-xs text-[#5F6B7A]">
+                  {[cuenta.proveedor.rtn && `RTN ${cuenta.proveedor.rtn}`, cuenta.proveedor.telefono, `${cuenta.proveedor.dias_credito} días de crédito`].filter(Boolean).join(' · ')}
+                </p>
+              </div>
+              {cuenta.resumen.saldo > 0 && (
+                <Button icon={<Banknote size={14} />}
+                  onClick={() => setPago({ proveedorId: cuenta.proveedor.id, titulo: cuenta.proveedor.nombre, saldo: cuenta.resumen.saldo })}>
+                  Pago general
+                </Button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              {([['Debes', cuenta.resumen.saldo, false], ['Al día', cuenta.resumen.al_dia, false], ['1–30', cuenta.resumen.d1_30, true],
+                 ['31–60', cuenta.resumen.d31_60, true], ['61–90', cuenta.resumen.d61_90, true], ['+90', cuenta.resumen.d90_mas, true]] as const).map(([l, v, venc]) => (
+                <div key={l} className="px-3 py-2 rounded-lg bg-[#F4F7FA] border border-gray-100">
+                  <p className="text-[10px] font-semibold text-[#5F6B7A] uppercase tracking-wide">{l}</p>
+                  <p className={cn('text-sm font-bold', venc && v > 0 ? 'text-red-600' : 'text-[var(--cs)]')}>{formatCurrency(v)}</p>
+                </div>
+              ))}
+            </div>
+
+            <div>
+              <p className="text-xs font-bold text-[var(--cs)] uppercase tracking-wide mb-2">Facturas pendientes</p>
+              <div className="border border-gray-100 rounded-lg overflow-hidden">
+                <Table columns={colsFac.filter(c => c.key !== 'proveedor')} data={cuenta.facturas} emptyMessage="No tienes facturas pendientes con este proveedor." />
+              </div>
+            </div>
+
+            {cuenta.pagos.length > 0 && (
+              <div>
+                <p className="text-xs font-bold text-[var(--cs)] uppercase tracking-wide mb-2">Pagos</p>
+                <div className="border border-gray-100 rounded-lg overflow-hidden max-h-72 overflow-y-auto">
+                  <Table columns={colsPagos.filter(c => c.key !== 'proveedor')} data={cuenta.pagos} />
+                </div>
+              </div>
+            )}
+          </div>
+          )}
+        </div>
+        {modales}
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
@@ -240,72 +339,7 @@ export default function CuentasPorPagarPage() {
         )}
       </div>
 
-      {/* Detalle por proveedor */}
-      <Modal open={cuentaId !== null} onClose={() => setCuentaId(null)} title="Cuenta con proveedor" size="xl">
-        {!cuenta || cuenta.proveedor.id !== cuentaId ? (
-          <div className="flex justify-center py-10"><Loader2 className="animate-spin text-[var(--cp)]" /></div>
-        ) : (
-          <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-              <div>
-                <p className="text-lg font-bold text-[var(--cs)]">{cuenta.proveedor.nombre}</p>
-                <p className="text-xs text-[#5F6B7A]">
-                  {[cuenta.proveedor.rtn && `RTN ${cuenta.proveedor.rtn}`, cuenta.proveedor.telefono, `${cuenta.proveedor.dias_credito} días de crédito`].filter(Boolean).join(' · ')}
-                </p>
-              </div>
-              {cuenta.resumen.saldo > 0 && (
-                <Button icon={<Banknote size={14} />}
-                  onClick={() => setPago({ proveedorId: cuenta.proveedor.id, titulo: cuenta.proveedor.nombre, saldo: cuenta.resumen.saldo })}>
-                  Pago general
-                </Button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-              {([['Debes', cuenta.resumen.saldo, false], ['Al día', cuenta.resumen.al_dia, false], ['1–30', cuenta.resumen.d1_30, true],
-                 ['31–60', cuenta.resumen.d31_60, true], ['61–90', cuenta.resumen.d61_90, true], ['+90', cuenta.resumen.d90_mas, true]] as const).map(([l, v, venc]) => (
-                <div key={l} className="px-3 py-2 rounded-lg bg-[#F4F7FA] border border-gray-100">
-                  <p className="text-[10px] font-semibold text-[#5F6B7A] uppercase tracking-wide">{l}</p>
-                  <p className={cn('text-sm font-bold', venc && v > 0 ? 'text-red-600' : 'text-[var(--cs)]')}>{formatCurrency(v)}</p>
-                </div>
-              ))}
-            </div>
-
-            <div>
-              <p className="text-xs font-bold text-[var(--cs)] uppercase tracking-wide mb-2">Facturas pendientes</p>
-              <div className="border border-gray-100 rounded-lg overflow-hidden">
-                <Table columns={colsFac.filter(c => c.key !== 'proveedor')} data={cuenta.facturas} emptyMessage="No tienes facturas pendientes con este proveedor." />
-              </div>
-            </div>
-
-            {cuenta.pagos.length > 0 && (
-              <div>
-                <p className="text-xs font-bold text-[var(--cs)] uppercase tracking-wide mb-2">Pagos</p>
-                <div className="border border-gray-100 rounded-lg overflow-hidden max-h-72 overflow-y-auto">
-                  <Table columns={colsPagos.filter(c => c.key !== 'proveedor')} data={cuenta.pagos} />
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </Modal>
-
-      <Modal open={!!anularPago} onClose={() => setAnular(null)} title="Anular pago" size="sm">
-        {anularPago && (
-          <>
-            <p className="text-sm text-[#5F6B7A] mb-5">
-              ¿Anular el pago de <strong>{formatCurrency(anularPago.monto)}</strong> a la factura {anularPago.numero_factura ?? `#${anularPago.compra_id}`}?
-              El monto vuelve al saldo que le debes al proveedor{anularPago.desde_caja ? ' y deja de restarse en la caja' : ''}.
-            </p>
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setAnular(null)}>Volver</Button>
-              <Button variant="danger" loading={anular.isPending} onClick={() => anular.mutate(anularPago.id)}>Anular pago</Button>
-            </div>
-          </>
-        )}
-      </Modal>
-
-      <PagoProveedorModal destino={pago} onClose={() => setPago(null)} />
+      {modales}
     </div>
   )
 }

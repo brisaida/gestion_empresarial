@@ -103,7 +103,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Compras
     Route::middleware('permiso:compras')->group(function () {
         Route::post('compras/escanear-factura',  [CompraController::class, 'escanearFactura']);
-        Route::apiResource('compras', CompraController::class)->only(['index', 'store', 'show']);
+        Route::apiResource('compras', CompraController::class)->only(['index', 'store']);
         Route::post('compras/{compra}/recibir',  [CompraController::class, 'recibir']);
         Route::post('compras/{compra}/cancelar', [CompraController::class, 'cancelar']);
         Route::patch('compras/{compra}/condicion', [CompraController::class, 'cambiarCondicion']);
@@ -141,7 +141,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Ventas, devoluciones de clientes y caja
     Route::middleware('permiso:ventas')->group(function () {
         Route::get('ventas/siguiente-numero', [VentaController::class, 'siguienteNumero']);
-        Route::apiResource('ventas', VentaController::class)->only(['index', 'store', 'show']);
+        Route::apiResource('ventas', VentaController::class)->only(['index', 'store']);
         Route::post('ventas/{venta}/cancelar', [VentaController::class, 'cancelar']);
         Route::patch('ventas/{venta}/metodo-pago', [VentaController::class, 'cambiarMetodoPago']);
 
@@ -174,6 +174,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('tarjetas-credito',                     [TarjetaCreditoController::class, 'store']);
         Route::put('tarjetas-credito/{tarjeta}',            [TarjetaCreditoController::class, 'update']);
         Route::get('tarjetas-credito/{tarjeta}/movimientos', [TarjetaCreditoController::class, 'movimientos']);
+        Route::get('tarjetas-credito/{tarjeta}/cargos-pendientes', [TarjetaCreditoController::class, 'cargosPendientes']);
         Route::post('tarjetas-credito/{tarjeta}/pagos',     [TarjetaCreditoController::class, 'pagar']);
         Route::post('tarjetas-credito/{tarjeta}/cargos',    [TarjetaCreditoController::class, 'cargo']);
         Route::post('pagos-tarjeta/{pago}/anular',          [TarjetaCreditoController::class, 'anularPago']);
@@ -217,10 +218,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('caja/{sesion}/movimientos',       [MovimientoCajaController::class, 'movimiento']);
         Route::post('caja/gastos/{gasto}/anular',      [MovimientoCajaController::class, 'anularGasto']);
         Route::post('movimientos-caja/{movimiento}/anular', [MovimientoCajaController::class, 'anularMovimiento']);
+        Route::get('ventas/{venta}',                        [VentaController::class, 'show']); // ver factura desde CxC
         Route::post('ventas/{venta}/abonos',                [CuentasPorCobrarController::class, 'abonar']);
         Route::post('cuentas-por-cobrar/clientes/{cliente}/abonos', [CuentasPorCobrarController::class, 'abonarCliente']);
     });
     Route::middleware('permiso:compras|finanzas')->group(function () {
+        Route::get('compras/{compra}',                           [CompraController::class, 'show']); // ver factura desde CxP
         Route::post('compras/{compra}/pagos',                    [CuentasPorPagarController::class, 'pagar']);
         Route::post('cuentas-por-pagar/proveedores/{proveedor}/pagos', [CuentasPorPagarController::class, 'pagarProveedor']);
     });

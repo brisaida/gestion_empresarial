@@ -8,11 +8,11 @@ export function usePermisos() {
   // true si:
   //   - es super admin
   //   - el rol no tiene restricciones (modulos === null)
-  //   - el módulo está en la lista
+  //   - el módulo está en la lista ("ventas|finanzas" = basta con uno)
   const hasPerm = (modulo: string): boolean => {
     if (esSuperAdmin) return true
     if (modulos === null) return true
-    return modulos.includes(modulo)
+    return modulo.split('|').some(m => modulos.includes(m))
   }
 
   return { hasPerm, esSuperAdmin }
