@@ -268,9 +268,27 @@ function FormPago({ tarjeta, cargoInicial, onClose }: { tarjeta: TarjetaCredito;
     setIniciado(true)
   }
   const totalAplicado = Object.values(sel).reduce((t, v) => t + (Number(v) || 0), 0)
+  const cargosAplicados = Object.values(sel).filter(v => Number(v) > 0).length
   const cambiarSel = (nuevo: Record<number, string>) => {
     setSel(nuevo)
+    setError('')
     setMonto(Object.values(nuevo).reduce((t, v) => t + (Number(v) || 0), 0).toFixed(2))
+  }
+  // Al escribir el monto pagado se reparte entre los cargos marcados, en el orden de la lista.
+  // El que no alcanza queda vacío (no se envía).
+  const cambiarMonto = (valor: string) => {
+    setMonto(valor)
+    setError('')
+    if (!aplicar) return
+    let resto = Number(valor) || 0
+    const nuevo: Record<number, string> = {}
+    for (const c of pendientes) {
+      if (!(c.id in sel)) continue
+      const parte = Math.max(0, Math.min(c.pendiente, resto))
+      resto = Math.round((resto - parte) * 100) / 100
+      nuevo[c.id] = parte > 0 ? parte.toFixed(2) : ''
+    }
+    setSel(nuevo)
   }
   const marcar = (c: CargoPendienteTarjeta) => {
     const nuevo = { ...sel }
@@ -350,7 +368,7 @@ function FormPago({ tarjeta, cargoInicial, onClose }: { tarjeta: TarjetaCredito;
         )}
         {aplicar && totalAplicado > 0 && (
           <div className="flex justify-between px-3 py-2 text-xs border-t border-gray-100 text-[#5F6B7A]">
-            <span>Aplicado a {Object.keys(sel).length} cargo{Object.keys(sel).length === 1 ? '' : 's'}</span>
+            <span>Aplicado a {cargosAplicados} cargo{cargosAplicados === 1 ? '' : 's'}</span>
             <span className="tabular-nums font-semibold text-[var(--cs)]">{formatCurrency(totalAplicado)}</span>
           </div>
         )}
@@ -359,7 +377,7 @@ function FormPago({ tarjeta, cargoInicial, onClose }: { tarjeta: TarjetaCredito;
         )}
       </div>
       <div className="grid grid-cols-2 gap-4">
-        <Input label="Monto pagado (L) *" type="number" step="0.01" min="0.01" value={monto} autoFocus onChange={e => setMonto(e.target.value)} />
+        <Input label="Monto pagado (L) *" type="number" step="0.01" min="0.01" value={monto} autoFocus onChange={e => cambiarMonto(e.target.value)} />
         <Input label="Fecha" type="date" value={fecha} max={todayISO()} onChange={e => setFecha(e.target.value)} />
       </div>
       <div>
