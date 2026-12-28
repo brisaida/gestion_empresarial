@@ -21,6 +21,7 @@ class AnulacionController extends ApiController
         $empresaId = $this->empresa($request);
         return $this->success([
             'activo'     => (bool) Empresa::findOrFail($empresaId)->aprobar_anulaciones,
+            'tiene_pin'  => (bool) $request->user()->pin_firma,
             'pendientes' => SolicitudAnulacion::where('empresa_id', $empresaId)->where('estado', 'pendiente')->count(),
         ]);
     }

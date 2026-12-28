@@ -87,26 +87,6 @@ class AuthController extends ApiController
         ]);
     }
 
-    /* ── PIN personal para autorizar documentos ───────────────────── */
-    public function guardarPin(Request $request): JsonResponse
-    {
-        $request->validate([
-            'password' => ['required', 'string'],
-            'pin'      => ['required', 'string', 'regex:/^\d{4,6}$/', 'confirmed'],
-        ], [
-            'pin.regex' => 'El PIN debe tener de 4 a 6 dígitos.',
-        ]);
-
-        $user = $request->user();
-        if (! Hash::check($request->password, $user->password)) {
-            return response()->json(['success' => false, 'message' => 'La contraseña no es correcta.'], 422);
-        }
-
-        $user->forceFill(['pin_firma' => Hash::make($request->pin)])->save();
-
-        return response()->json(['success' => true, 'message' => 'PIN guardado.', 'data' => new UsuarioResource($user)]);
-    }
-
     /** El usuario cambia su propia contraseña. Cierra las demás sesiones abiertas (otros equipos). */
     public function cambiarPassword(Request $request): JsonResponse
     {

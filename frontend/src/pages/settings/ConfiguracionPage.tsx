@@ -7,6 +7,7 @@ import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import { applyTheme } from '@/lib/theme'
 import FirmaSelloSection from './FirmaSelloSection'
+import PinesSection from './PinesSection'
 import { getAxiosError } from '@/lib/utils'
 import type { Rubro } from '@/types'
 import { useAlCambiar } from '@/lib/useAlCambiar'
@@ -252,6 +253,9 @@ export default function ConfiguracionPage() {
 
       {/* ── Firma y sello ───────────────────────────────────────── */}
       <FirmaSelloSection empresaId={empresaId} />
+
+      {/* ── PIN de autorización (solo acceso total) ─────────────── */}
+      <PinesSection empresaId={empresaId} />
 
       {/* ── Datos generales ────────────────────────────────────── */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">

@@ -313,6 +313,17 @@ export interface MovimientoTarjeta {
   documento?: DocumentoOrigen | null
 }
 
+/** Usuario que autoriza documentos o aprueba anulaciones con PIN. */
+export interface UsuarioPin {
+  id: number
+  nombre: string
+  correo: string
+  acceso_total: boolean
+  tiene_pin: boolean
+  /** false si también trabaja en otra empresa donde quien consulta no tiene acceso total */
+  editable: boolean
+}
+
 export type EstadoAnulacion = 'pendiente' | 'aprobada' | 'rechazada'
 
 /** Última solicitud de anulación de un movimiento de tarjeta o banco. */

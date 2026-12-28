@@ -17,6 +17,7 @@ export function useAnulaciones() {
   return {
     cargando:   isLoading,
     activo:     data?.activo ?? false,
+    tienePin:   data?.tiene_pin ?? true,
     pendientes: data?.pendientes ?? 0,
     aprueba:    hasPerm('aprobar_anulaciones'),
   }

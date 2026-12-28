@@ -205,4 +205,52 @@ class AnulacionesTest extends TestCase
         $this->postJson($url, ['pin' => '1234'])->assertStatus(422);
         $this->assertDatabaseHas('solicitudes_anulacion', ['estado' => 'pendiente']);
     }
+
+    public function test_solo_acceso_total_administra_los_pin(): void
+    {
+        $gerente = $this->usuario('Gerente', null);
+        $gerente->forceFill(['password' => 'clave-gerente'])->save();
+        $datos = fn(string $pin, string $clave = 'clave-gerente') => ['empresa_id' => $this->empresaId, 'password' => $clave, 'pin' => $pin, 'pin_confirmation' => $pin];
+
+        // Quien aprueba sin acceso total no los ve ni los cambia, ni el suyo
+        $this->actingAs($this->jefe);
+        $this->getJson("/api/pines?empresa_id={$this->empresaId}")->assertForbidden();
+        $this->putJson("/api/pines/{$this->jefe->id}", $datos('5555', 'x'))->assertForbidden();
+
+        $this->actingAs($gerente);
+        $lista = collect($this->getJson("/api/pines?empresa_id={$this->empresaId}")->assertOk()->json('data'));
+        $this->assertEqualsCanonicalizing([$this->jefe->id, $gerente->id], $lista->pluck('id')->all());  // el contador no autoriza
+        $this->putJson("/api/pines/{$this->contador->id}", $datos('5555'))->assertStatus(422);
+        $this->putJson("/api/pines/{$this->jefe->id}", $datos('5555', 'mala'))->assertStatus(422);
+        $this->putJson("/api/pines/{$this->jefe->id}", $datos('12'))->assertStatus(422);
+        $this->putJson("/api/pines/{$this->jefe->id}", $datos('5555'))->assertOk();
+        $this->putJson("/api/pines/{$gerente->id}", $datos('7777'))->assertOk();                         // también el suyo
+        $this->assertTrue(Hash::check('5555', $this->jefe->fresh()->pin_firma));
+
+        $fila = DB::table('bitacora')->where('empresa_id', $this->empresaId)->where('entidad_id', $this->jefe->id)->where('modulo', 'usuarios')->get();
+        $this->assertCount(1, $fila);
+        $this->assertStringNotContainsString('5555', json_encode($fila));
+    }
+
+    public function test_no_se_cambia_el_pin_de_quien_trabaja_en_otra_empresa_ajena(): void
+    {
+        $gerente = $this->usuario('Gerente', null);
+        $gerente->forceFill(['password' => 'clave-gerente'])->save();
+        $datos = ['empresa_id' => $this->empresaId, 'password' => 'clave-gerente', 'pin' => '5555', 'pin_confirmation' => '5555'];
+
+        $otra  = DB::table('empresas')->insertGetId(['nombre' => 'Otra', 'nombre_legal' => 'Otra SA']);
+        $ajeno = $this->usuario('Ajeno', null, $otra);
+        $this->actingAs($gerente)->putJson("/api/pines/{$ajeno->id}", $datos)->assertNotFound();
+        $this->putJson("/api/pines/{$ajeno->id}", ['empresa_id' => $otra] + $datos)->assertForbidden();
+
+        $rol = Rol::create(['nombre' => 'Ventas', 'modulos' => ['ventas']]);
+        DB::table('usuarios_empresas')->insert(['usuario_id' => $this->jefe->id, 'empresa_id' => $otra, 'rol_id' => $rol->id, 'activo' => true]);
+        $this->putJson("/api/pines/{$this->jefe->id}", $datos)->assertStatus(422);
+
+        // El administrador del sistema sí puede, y también asigna el suyo
+        $sa = User::create(['nombre' => 'SA', 'correo' => 'sa@a.com', 'password' => 'clave-sa']);
+        $sa->forceFill(['es_super_admin' => true])->save();
+        $this->actingAs($sa)->putJson("/api/pines/{$this->jefe->id}", ['password' => 'clave-sa'] + $datos)->assertOk();
+        $this->putJson("/api/pines/{$sa->id}", ['password' => 'clave-sa'] + $datos)->assertOk();
+    }
 }

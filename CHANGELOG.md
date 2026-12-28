@@ -3,6 +3,12 @@
 Lo que cambió en el sistema, de lo más reciente a lo más antiguo.
 Cada versión se publica en producción al subirla a `main` (Railway despliega solo).
 
+## Publicado el 28 dic (PIN)
+
+- **PIN de autorización en Configuración.** Los usuarios con **acceso total** ven quiénes autorizan documentos o aprueban anulaciones en su empresa, si ya tienen PIN, y pueden asignarlo o cambiarlo confirmando con su propia contraseña. Cada cambio queda en la bitácora (nunca el PIN).
+  - Los demás usuarios ya no crean ni cambian su PIN: lo piden a alguien con acceso total. Los PIN que ya existían siguen funcionando.
+  - Si la persona también trabaja en otra empresa donde quien hace el cambio no tiene acceso total, lo cambia el administrador del sistema.
+
 ## Publicado el 28 dic
 
 - **Anulaciones con aprobación en tarjetas de crédito y bancos** (Finanzas → Anulaciones). Es opcional: se activa por empresa con **Pedir aprobación para anular en tarjetas y bancos**.

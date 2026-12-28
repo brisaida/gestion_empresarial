@@ -65,6 +65,20 @@ class User extends Authenticatable
         return ! $rol || $rol->modulos === null || (bool) array_intersect(explode('|', $modulo), $rol->modulos);
     }
 
+    /** ¿Su rol en esa empresa no tiene restricciones (modulos null)? */
+    public function accesoTotal(int $empresaId): bool
+    {
+        if ($this->es_super_admin) return true;
+
+        $rolId = $this->empresas()
+            ->where('empresa_id', $empresaId)
+            ->where('usuarios_empresas.activo', true)
+            ->where('empresas.activo', true)
+            ->first()?->pivot?->rol_id;
+
+        return $rolId && Rol::whereKey($rolId)->whereNull('modulos')->exists();
+    }
+
     public function movimientos()
     {
         return $this->hasMany(MovimientoInventario::class, 'usuario_id');

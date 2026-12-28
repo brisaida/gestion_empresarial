@@ -15,5 +15,8 @@ export function usePermisos() {
     return modulo.split('|').some(m => modulos.includes(m))
   }
 
-  return { hasPerm, esSuperAdmin }
+  // Rol sin restricciones en la empresa activa
+  const accesoTotal = esSuperAdmin || modulos === null
+
+  return { hasPerm, esSuperAdmin, accesoTotal }
 }

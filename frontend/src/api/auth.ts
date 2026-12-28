@@ -13,7 +13,4 @@ export const authApi = {
 
   cambiarPassword: (password_actual: string, password: string, password_confirmation: string) =>
     client.post<ApiResponse<{ otras_sesiones_cerradas: number }>>('/auth/password', { password_actual, password, password_confirmation }),
-
-  guardarPin: (password: string, pin: string, pin_confirmation: string) =>
-    client.post<ApiResponse<Usuario>>('/auth/pin', { password, pin, pin_confirmation }),
 }

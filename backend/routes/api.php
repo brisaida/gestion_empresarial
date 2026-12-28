@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\EmpresaController;
 use App\Http\Controllers\Api\VentaController;
 use App\Http\Controllers\Api\ImportarCategoriasController;
 use App\Http\Controllers\Api\ImportarProductosController;
+use App\Http\Controllers\Api\PinController;
 use App\Http\Controllers\Api\ReporteController;
 use App\Http\Controllers\Api\RequisicionController;
 use App\Http\Controllers\Api\SesionCajaController;
@@ -50,7 +51,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('auth/empresas', [AuthController::class, 'empresas']);
     Route::post('auth/password', [AuthController::class, 'cambiarPassword'])->middleware('throttle:5,1');
     Route::post('auth/logout', [AuthController::class, 'logout']);
-    Route::post('auth/pin',    [AuthController::class, 'guardarPin'])->middleware('throttle:5,1');
+
+    // PIN de autorización: el controller exige acceso total en la empresa
+    Route::get('pines',           [PinController::class, 'index']);
+    Route::put('pines/{usuario}', [PinController::class, 'update'])->middleware('throttle:10,1');
 
     // Empresa — GET siempre accesible (sidebar, PDFs); mutaciones requieren configuracion
     Route::get('empresa',             [EmpresaController::class, 'show']);

@@ -15,6 +15,9 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 class AutorizacionService
 {
+    /** Permisos que usan PIN. */
+    public const PERMISOS_PIN = 'firmar|aprobar_anulaciones';
+
     public function autorizar(Model $documento, User $usuario, string $pin): void
     {
         if (! $usuario->tienePermiso($documento->empresa_id, 'firmar')) {
@@ -40,9 +43,9 @@ class AutorizacionService
     public function verificarPin(User $usuario, string $pin): void
     {
         if (! $usuario->pin_firma) {
-            throw new DomainException('Primero configura tu PIN de autorización (menú de usuario → PIN de autorización).');
+            throw new DomainException('Aún no tienes PIN de autorización. Lo asigna un usuario con acceso total en Configuración → PIN de autorización.');
         }
-        $clave = "pin-autorizacion:{$usuario->id}";
+        $clave = $this->claveIntentos($usuario);
         if (RateLimiter::tooManyAttempts($clave, 5)) {
             throw new DomainException('Demasiados intentos con el PIN. Espera un minuto y vuelve a intentar.');
         }
@@ -51,6 +54,17 @@ class AutorizacionService
             throw new DomainException('PIN incorrecto.');
         }
         RateLimiter::clear($clave);
+    }
+
+    /** Al cambiar el PIN se puede volver a intentar de inmediato. */
+    public function olvidarIntentos(User $usuario): void
+    {
+        RateLimiter::clear($this->claveIntentos($usuario));
+    }
+
+    private function claveIntentos(User $usuario): string
+    {
+        return "pin-autorizacion:{$usuario->id}";
     }
 
     /** Firma, sello y datos de quien autorizó; null si el documento no está autorizado. */

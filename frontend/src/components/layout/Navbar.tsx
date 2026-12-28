@@ -1,10 +1,8 @@
 import { useState } from 'react'
-import { Bell, ChevronDown, LogOut, PanelLeftClose, PanelLeft, ShieldCheck, KeyRound, ArrowLeft, Lock } from 'lucide-react'
+import { Bell, ChevronDown, LogOut, PanelLeftClose, PanelLeft, ShieldCheck, ArrowLeft, Lock } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/stores/authStore'
 import { authApi } from '@/api/auth'
-import { usePermisos } from '@/lib/permisos'
-import PinModal from './PinModal'
 import EmpresaSelector from './EmpresaSelector'
 import PasswordModal from './PasswordModal'
 import LucesNavidad from '@/components/LucesNavidad'
@@ -20,9 +18,7 @@ export default function Navbar({ collapsed, onToggle }: Props) {
   const { state, logout, salirEmpresa } = useAuth()
   const navigate = useNavigate()
   const [userMenu, setUserMenu] = useState(false)
-  const [pinOpen, setPinOpen]   = useState(false)
   const [passOpen, setPassOpen] = useState(false)
-  const { hasPerm } = usePermisos()
   const esSuperAdmin = state.usuario?.es_super_admin ?? false
   const empresaId = state.empresaActiva?.id ?? 0
   const { data: empresaConfig } = useQuery({
@@ -111,16 +107,6 @@ export default function Navbar({ collapsed, onToggle }: Props) {
                   <Lock size={15} className="text-[var(--cp)]" />
                   Cambiar contraseña
                 </button>
-                {hasPerm('firmar|aprobar_anulaciones') && (
-                  <button
-                    onClick={() => { setUserMenu(false); setPinOpen(true) }}
-                    className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-[var(--cs)] hover:bg-gray-50 transition-colors font-medium"
-                  >
-                    <KeyRound size={15} className="text-[var(--cp)]" />
-                    PIN de autorización
-                    {!state.usuario?.tiene_pin && <span className="ml-auto w-2 h-2 rounded-full bg-amber-400" title="Aún no has creado tu PIN" />}
-                  </button>
-                )}
                 <button
                   onClick={handleLogout}
                   className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors font-medium"
@@ -133,7 +119,6 @@ export default function Navbar({ collapsed, onToggle }: Props) {
           )}
         </div>
       </div>
-      <PinModal open={pinOpen} onClose={() => setPinOpen(false)} />
       <PasswordModal open={passOpen} onClose={() => setPassOpen(false)} />
     </header>
   )

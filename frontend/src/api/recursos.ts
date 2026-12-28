@@ -1,5 +1,5 @@
 import client from './client'
-import type { ResultadoAnular, SolicitudAnulacion } from '@/types'
+import type { ResultadoAnular, SolicitudAnulacion, UsuarioPin } from '@/types'
 import type {
   PaginatedResponse, ApiResponse,
   Categoria, Marca, UnidadMedida, Proveedor, Cliente, Bodega,
@@ -346,9 +346,15 @@ export const tarjetasApi = {
     client.get<ApiResponse<RequisicionConTarjeta[]>>('/requisiciones-con-tarjeta', { params: { empresa_id, proveedor_id: proveedor_id || undefined } }),
 }
 
+// ── PIN de autorización (solo acceso total) ────────────────────────────────
+export const pinesApi = {
+  list:    (empresa_id: number) => client.get<ApiResponse<UsuarioPin[]>>('/pines', { params: { empresa_id } }),
+  guardar: (usuarioId: number, data: { empresa_id: number; password: string; pin: string; pin_confirmation: string }) => client.put(`/pines/${usuarioId}`, data),
+}
+
 // ── Anulaciones con aprobación (tarjetas y bancos) ─────────────────────────
 export const anulacionesApi = {
-  resumen:    (empresa_id: number) => client.get<ApiResponse<{ activo: boolean; pendientes: number }>>('/anulaciones/resumen', { params: { empresa_id } }),
+  resumen:    (empresa_id: number) => client.get<ApiResponse<{ activo: boolean; pendientes: number; tiene_pin: boolean }>>('/anulaciones/resumen', { params: { empresa_id } }),
   list:       (params: Record<string, unknown>) =>
     client.get<ApiResponse<{ solicitudes: SolicitudAnulacion[]; pagina: number; paginas: number }>>('/anulaciones', { params }),
   configurar: (empresa_id: number, activo: boolean) => client.put('/anulaciones/configuracion', { empresa_id, activo }),
