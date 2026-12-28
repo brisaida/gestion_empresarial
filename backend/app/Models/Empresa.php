@@ -22,7 +22,7 @@ class Empresa extends Model
         'dias_credito',
         'redondeo_precio',
         'decoracion_temporada',
-        'config_bancos',
+        'config_bancos', 'aprobar_anulaciones',
     ];
 
     // Imágenes de firma y sello: solo se entregan al imprimir documentos autorizados
@@ -36,6 +36,7 @@ class Empresa extends Model
             'config_cotizacion' => 'array',
             'config_bancos'     => 'array',
             'decoracion_temporada' => 'boolean',
+            'aprobar_anulaciones'  => 'boolean',
             'factura_fecha_limite' => 'date',
         ];
     }

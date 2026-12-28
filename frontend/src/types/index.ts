@@ -309,6 +309,40 @@ export interface MovimientoTarjeta {
   aplicado?: number | null
   /** Pagos: a qué cargos se aplicó (vacío = pago general, cubre lo más antiguo). */
   aplicado_a?: { cargo_id: number; descripcion: string | null; monto: number }[]
+  anulacion?: AnulacionMovimiento | null
+  documento?: DocumentoOrigen | null
+}
+
+export type EstadoAnulacion = 'pendiente' | 'aprobada' | 'rechazada'
+
+/** Última solicitud de anulación de un movimiento de tarjeta o banco. */
+export interface AnulacionMovimiento {
+  estado: EstadoAnulacion
+  motivo: string
+  solicitante: string | null
+  aprobador: string | null
+  nota: string | null
+}
+
+/** Documento del que viene un movimiento (se anula desde ahí). */
+export interface DocumentoOrigen { tipo: 'venta' | 'compra' | 'tarjeta' | 'gasto' | 'requisicion'; id: number }
+
+export interface ResultadoAnular { resultado: 'anulado' | 'pendiente' }
+
+export interface SolicitudAnulacion {
+  id: number
+  tipo: 'pago_tarjeta' | 'cargo_tarjeta' | 'movimiento_banco'
+  descripcion: string
+  monto: number
+  moneda: Moneda
+  fecha_registro: string
+  motivo: string
+  estado: EstadoAnulacion
+  solicitante: string | null
+  solicitado_at: string
+  aprobador: string | null
+  resuelto_at: string | null
+  nota: string | null
 }
 
 /** Cargo de tarjeta que todavía tiene algo por pagar. */
@@ -416,6 +450,8 @@ export interface MovimientoBanco {
   anulado: boolean
   usuario?: string | null
   saldo: number
+  anulacion?: AnulacionMovimiento | null
+  documento?: DocumentoOrigen | null
 }
 
 export interface CategoriaBanco { id: number; nombre: string; tipo: 'entrada' | 'salida' | 'ambos'; activo: boolean }

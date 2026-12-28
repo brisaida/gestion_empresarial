@@ -290,9 +290,14 @@ class TarjetaService
         return $pago;
     }
 
-    public function anularPago(PagoTarjeta $p, int $usuarioId): void
+    public function validarAnularPago(PagoTarjeta $p): void
     {
         if ($p->anulado) throw new DomainException('El pago ya está anulado.');
+    }
+
+    public function anularPago(PagoTarjeta $p, int $usuarioId): void
+    {
+        $this->validarAnularPago($p);
         $p->update(['anulado' => true, 'anulado_por' => $usuarioId, 'anulado_at' => now()]);
         app(BancoService::class)->anularPor('pago_tarjeta_id', $p->id);
     }
@@ -310,12 +315,17 @@ class TarjetaService
         ]);
     }
 
-    public function anularCargo(CargoTarjeta $c): void
+    public function validarAnularCargo(CargoTarjeta $c): void
     {
         if ($c->anulado) throw new DomainException('El cargo ya está anulado.');
         if ($c->origen !== 'manual') {
             throw new DomainException('Este cargo viene de una requisición, compra, pago o gasto; corrígelo desde ese documento.');
         }
+    }
+
+    public function anularCargo(CargoTarjeta $c): void
+    {
+        $this->validarAnularCargo($c);
         $c->update(['anulado' => true]);
     }
 }

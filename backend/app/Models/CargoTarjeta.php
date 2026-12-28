@@ -47,6 +47,16 @@ class CargoTarjeta extends Model
         return $this->belongsTo(Gasto::class);
     }
 
+    public function pagoCompra()
+    {
+        return $this->belongsTo(PagoCompra::class);
+    }
+
+    public function devolucionCompra()
+    {
+        return $this->belongsTo(DevolucionCompra::class);
+    }
+
     public function compra()
     {
         return $this->belongsTo(Compra::class);

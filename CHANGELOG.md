@@ -3,12 +3,22 @@
 Lo que cambió en el sistema, de lo más reciente a lo más antiguo.
 Cada versión se publica en producción al subirla a `main` (Railway despliega solo).
 
-## Sin publicar
+## Publicado el 28 dic
+
+- **Anulaciones con aprobación en tarjetas de crédito y bancos** (Finanzas → Anulaciones). Es opcional: se activa por empresa con **Pedir aprobación para anular en tarjetas y bancos**.
+  - Aprueba quien tenga el nuevo permiso **Aprobar anulaciones** en su rol, sin importar cómo se llame el rol. Los roles con acceso total también aprueban.
+  - Quien no aprueba escribe el motivo y envía una solicitud. El movimiento queda como **Anulación pendiente de aprobar** y los saldos no cambian hasta que se aprueba.
+  - Quien aprueba entra a **Anulaciones** (el menú muestra cuántas hay pendientes) y la aprueba con su PIN o la rechaza con una nota. Si anula algo directamente, escribe el motivo y su PIN y se anula en el momento.
+  - Aplica a pagos de tarjeta, otros cargos, movimientos manuales de banco, depósitos de caja y transferencias. Lo que viene de una venta, compra, gasto o pago muestra un enlace a su documento, y se anula desde ahí.
+  - Tras 5 intentos fallidos de PIN hay que esperar un minuto.
+- **Movimientos de cada cuenta de banco como página** (`/bancos/3`) en lugar de una ventana.
+- **Corregido:** en Tarjetas de crédito, para abonar solo una parte de un cargo basta con cambiar el **Monto pagado**; lo aplicado al cargo se ajusta solo. Antes salía "Lo aplicado a los cargos es más que el monto del pago". Con varios cargos marcados, el monto se reparte en el orden de la lista.
+
+## Publicado el 20 dic (noche)
 
 - **Tarjetas de crédito: abonar a un cargo específico.** Al registrar un pago al banco puedes elegir entre **Pago general** y **Aplicar a cargos**. Con la segunda opción marcas uno o varios cargos pendientes, con el monto para cada uno. Los pagos generales, incluidos todos los que ya existían, cubren los cargos más antiguos primero.
   - En **Movimientos**, cada cargo dice si está **Pagado**, **Abonado** (y cuánto falta) o **Pendiente**, y tiene un botón para abonarle directo. Cada pago dice a qué cargos se aplicó.
   - Si se anula un pago, los cargos que cubría vuelven a quedar pendientes.
-  - **Corregido:** para abonar solo una parte de un cargo basta con cambiar el **Monto pagado**; lo aplicado al cargo se ajusta solo. Antes salía "Lo aplicado a los cargos es más que el monto del pago". Con varios cargos marcados, el monto se reparte en el orden de la lista.
 - **Facturas con su propia página.** En Cuentas por cobrar y Cuentas por pagar, el botón **Ver** o el número de factura abren la factura en su página (`/ventas/123`, `/compras/45`). Ahí ves el cliente o proveedor, las líneas, los totales, lo abonado o pagado, el saldo y la lista de abonos o pagos. Desde ahí puedes abonar o pagar, y en las ventas también imprimir. El botón **Volver** te regresa a donde estabas.
   - Quien tiene solo el permiso de **Finanzas** ahora también puede ver estas facturas.
 - **Estado de cuenta del cliente y cuenta con el proveedor como página** (`/cuentas-por-cobrar/clientes/8`, `/cuentas-por-pagar/proveedores/3`) en lugar de una ventana emergente. El botón "atrás" del navegador funciona, y el enlace se puede copiar y compartir.

@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom'
 import type React from 'react'
 import {
   LayoutDashboard, Package, Tags, Truck, Warehouse, Bookmark,
-  Users, BarChart3, ArrowLeftRight, ShoppingCart, Receipt, ClipboardList, FileText, Settings, MoveRight, AlertTriangle, TrendingUp, Star, FileDown, LockOpen, ClipboardPen, ClipboardCheck, HandCoins, Wallet, Undo2, CreditCard, Landmark, History, ReceiptText,
+  Users, BarChart3, ArrowLeftRight, ShoppingCart, Receipt, ClipboardList, FileText, Settings, MoveRight, AlertTriangle, TrendingUp, Star, FileDown, LockOpen, ClipboardPen, ClipboardCheck, HandCoins, Wallet, Undo2, CreditCard, Landmark, History, ReceiptText, Ban,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { useAuth } from '@/stores/authStore'
 import { usePermisos } from '@/lib/permisos'
 import { empresaApi } from '@/api/recursos'
+import { useAnulaciones } from '@/hooks/useAnulaciones'
 import { applyTheme } from '@/lib/theme'
 
 const nav = [
@@ -44,7 +45,8 @@ const nav = [
     { to: '/cuentas-por-cobrar',     label: 'Cuentas por cobrar',  icon: HandCoins,       end: true,  permiso: 'finanzas'      },
     { to: '/cuentas-por-pagar',      label: 'Cuentas por pagar',   icon: Wallet,          end: true,  permiso: 'finanzas'      },
     { to: '/tarjetas-credito',       label: 'Tarjetas de crédito', icon: CreditCard,      end: true,  permiso: 'finanzas'      },
-    { to: '/bancos',                 label: 'Bancos',              icon: Landmark,        end: true,  permiso: 'finanzas'      },
+    { to: '/bancos',                 label: 'Bancos',              icon: Landmark,        end: false, permiso: 'finanzas'      },
+    { to: '/anulaciones',            label: 'Anulaciones',         icon: Ban,             end: true,  permiso: 'finanzas|aprobar_anulaciones' },
     { to: '/gastos',                 label: 'Gastos',              icon: ReceiptText,     end: true,  permiso: 'finanzas'      },
   ]},
   { group: 'Catálogos', items: [
@@ -74,6 +76,9 @@ const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 export default function Sidebar({ collapsed, mobileOpen }: Props) {
   const { state } = useAuth()
   const { hasPerm } = usePermisos()
+  const anulaciones = useAnulaciones()
+  // Opcional por empresa: sin la opción activada solo la ve quien puede activarla
+  const verAnulaciones = anulaciones.activo || anulaciones.pendientes > 0 || anulaciones.aprueba
   const empresaId = state.empresaActiva?.id ?? 0
 
 
@@ -139,7 +144,7 @@ export default function Sidebar({ collapsed, mobileOpen }: Props) {
       {/* Nav */}
       <nav className="flex-1 overflow-y-auto scrollbar-dark py-3 space-y-4 px-2">
         {nav.map((group) => {
-          const visibles = (group.items as NavItem[]).filter(i => hasPerm(i.permiso))
+          const visibles = (group.items as NavItem[]).filter(i => hasPerm(i.permiso) && (i.to !== '/anulaciones' || verAnulaciones))
           if (visibles.length === 0) return null
           return (
           <div key={group.group}>
@@ -164,6 +169,9 @@ export default function Sidebar({ collapsed, mobileOpen }: Props) {
                   >
                     <Icon size={17} className="shrink-0" />
                     {!collapsed && <span className="truncate">{label}</span>}
+                    {!collapsed && to === '/anulaciones' && anulaciones.pendientes > 0 && (
+                      <span className="ml-auto rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-[#072B5A]" title="Pendientes de aprobar">{anulaciones.pendientes}</span>
+                    )}
                   </NavLink>
                 </li>
               ))}

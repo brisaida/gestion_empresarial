@@ -1,7 +1,7 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Landmark, Plus, Pencil, ListOrdered, ArrowLeftRight, PiggyBank, Settings2, Ban, Loader2, CheckSquare, Square, ArrowDownLeft, ArrowUpRight, Lock, FileText, FileSpreadsheet, Printer, Trash2, Minus, History, MoreHorizontal, ChevronDown } from 'lucide-react'
+import { Landmark, Plus, Pencil, ListOrdered, ArrowLeftRight, PiggyBank, Settings2, Ban, Loader2, CheckSquare, Square, ArrowDownLeft, ArrowUpRight, Lock, FileText, FileSpreadsheet, Printer, Trash2, Minus, History, MoreHorizontal, ChevronDown, ArrowLeft } from 'lucide-react'
 import { useAuth } from '@/stores/authStore'
 import { bancosApi, empresaApi } from '@/api/recursos'
 import { ORIGEN_BANCO, detalleMovimiento, diaAnterior, exportarReporteBancos, fechaLarga, partesReporte, periodoTexto, printReporteBancos, tituloCuenta, type VistaReporte } from '@/lib/reporteBancos'
@@ -11,7 +11,9 @@ import Input from '@/components/ui/Input'
 import Badge from '@/components/ui/Badge'
 import { useToast } from '@/components/ui/Toast'
 import { formatDate, getAxiosError, todayISO, cn } from '@/lib/utils'
-import type { ApartadoBanco, CategoriaBanco, CuentaBancaria, Moneda } from '@/types'
+import AnularModal from '@/components/anulaciones/AnularModal'
+import { EnlaceDocumento, EstadoAnulacion } from '@/components/anulaciones/EstadoAnulacion'
+import type { ApartadoBanco, CategoriaBanco, CuentaBancaria, Moneda, MovimientoBanco } from '@/types'
 
 const fmt = (v: number, moneda: Moneda = 'HNL') =>
   new Intl.NumberFormat('es-HN', { style: 'currency', currency: moneda }).format(v)
@@ -19,7 +21,7 @@ const fmt = (v: number, moneda: Moneda = 'HNL') =>
 const inputCls = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-[var(--cs)] bg-white focus:outline-none focus:ring-2 focus:ring-[var(--cp)]/30 focus:border-[var(--cp)]'
 const labelCls = 'block text-xs font-medium text-gray-600 mb-1'
 
-type Accion = { tipo: 'editar'; cuenta: CuentaBancaria | null } | { tipo: 'movs' | 'manual' | 'deposito' | 'apartados'; cuenta: CuentaBancaria } | { tipo: 'transferencia' | 'config' | 'reporte' }
+type Accion = { tipo: 'editar'; cuenta: CuentaBancaria | null } | { tipo: 'manual' | 'deposito' | 'apartados'; cuenta: CuentaBancaria } | { tipo: 'transferencia' | 'config' | 'reporte' }
 
 export default function BancosPage() {
   const { state } = useAuth()
@@ -27,13 +29,63 @@ export default function BancosPage() {
   const [todas, setTodas]   = useState(false)
   const [accion, setAccion] = useState<Accion | null>(null)
   const cerrar = () => setAccion(null)
+  // Los movimientos de una cuenta son su propia página: /bancos/:id
+  const navigate = useNavigate()
+  const { id } = useParams()
+  const cuentaId = id ? Number(id) : null
+  const conDesactivadas = todas || cuentaId !== null
 
   const { data, isLoading } = useQuery({
-    queryKey: ['cuentas-banco', 'pantalla', empresaId, todas],
-    queryFn:  () => bancosApi.cuentas(empresaId, todas).then(r => r.data.data),
+    queryKey: ['cuentas-banco', 'pantalla', empresaId, conDesactivadas],
+    queryFn:  () => bancosApi.cuentas(empresaId, conDesactivadas).then(r => r.data.data),
     enabled:  empresaId > 0,
   })
   const cuentas = data?.cuentas ?? []
+
+  const modalesCuenta = (
+    <>
+      <Modal open={accion?.tipo === 'manual'} onClose={cerrar} title="Movimiento manual" size="md">
+        {accion?.tipo === 'manual' && <FormManual key={accion.cuenta.id} cuenta={accion.cuenta} empresaId={empresaId} onClose={cerrar} />}
+      </Modal>
+      <Modal open={accion?.tipo === 'deposito'} onClose={cerrar} title="Depósito de efectivo de caja" size="sm">
+        {accion?.tipo === 'deposito' && <FormDeposito key={accion.cuenta.id} cuenta={accion.cuenta} onClose={cerrar} />}
+      </Modal>
+    </>
+  )
+
+  /* ── Página: movimientos de una cuenta ──────────────────────────── */
+  if (cuentaId !== null) {
+    const c = cuentas.find(x => x.id === cuentaId)
+    return (
+      <div className="space-y-4 max-w-6xl mx-auto">
+        <button type="button" onClick={() => navigate('/bancos')} className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--cp)] hover:underline">
+          <ArrowLeft size={15} /> Bancos
+        </button>
+        {isLoading ? (
+          <div className="flex justify-center py-14"><Loader2 className="animate-spin text-[var(--cp)]" /></div>
+        ) : !c ? (
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm py-14 text-center text-sm text-[#5F6B7A]">No se encontró la cuenta en esta empresa.</div>
+        ) : (
+          <>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="text-xl font-bold text-[var(--cs)] truncate">{c.banco} · {c.nombre} <span className="font-mono text-base font-normal text-[#5F6B7A]">•••• {c.ultimos4}</span></h1>
+                <p className="text-sm text-[#5F6B7A]">Movimientos · {c.moneda}{!c.activo && ' · Desactivada'}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" icon={<Plus size={14} />} disabled={!c.activo} onClick={() => setAccion({ tipo: 'manual', cuenta: c })}>Movimiento</Button>
+                {c.moneda === 'HNL' && <Button size="sm" variant="secondary" icon={<PiggyBank size={14} />} disabled={!c.activo} onClick={() => setAccion({ tipo: 'deposito', cuenta: c })}>Depósito de caja</Button>}
+              </div>
+            </div>
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+              <Movimientos key={c.id} cuenta={c} />
+            </div>
+          </>
+        )}
+        {modalesCuenta}
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
@@ -124,7 +176,7 @@ export default function BancosPage() {
                 </div>
               </button>
               <div className="flex flex-wrap gap-2 pt-2 border-t border-gray-100 mt-auto">
-                <Button size="sm" variant="secondary" icon={<ListOrdered size={14} />} onClick={() => setAccion({ tipo: 'movs', cuenta: c })}>Movimientos</Button>
+                <Button size="sm" variant="secondary" icon={<ListOrdered size={14} />} onClick={() => navigate(`/bancos/${c.id}`)}>Movimientos</Button>
                 <Button size="sm" icon={<Plus size={14} />} disabled={!c.activo} onClick={() => setAccion({ tipo: 'manual', cuenta: c })}>Movimiento</Button>
                 {c.moneda === 'HNL' && (
                   <Button size="sm" variant="secondary" icon={<PiggyBank size={14} />} disabled={!c.activo} onClick={() => setAccion({ tipo: 'deposito', cuenta: c })}>Depósito de caja</Button>
@@ -138,12 +190,7 @@ export default function BancosPage() {
       <Modal open={accion?.tipo === 'editar'} onClose={cerrar} title={accion?.tipo === 'editar' && accion.cuenta ? 'Editar cuenta' : 'Nueva cuenta bancaria'} size="md">
         {accion?.tipo === 'editar' && <FormCuenta key={accion.cuenta?.id ?? 'n'} cuenta={accion.cuenta} empresaId={empresaId} onClose={cerrar} />}
       </Modal>
-      <Modal open={accion?.tipo === 'manual'} onClose={cerrar} title="Movimiento manual" size="md">
-        {accion?.tipo === 'manual' && <FormManual key={accion.cuenta.id} cuenta={accion.cuenta} empresaId={empresaId} onClose={cerrar} />}
-      </Modal>
-      <Modal open={accion?.tipo === 'deposito'} onClose={cerrar} title="Depósito de efectivo de caja" size="sm">
-        {accion?.tipo === 'deposito' && <FormDeposito key={accion.cuenta.id} cuenta={accion.cuenta} onClose={cerrar} />}
-      </Modal>
+      {modalesCuenta}
       <Modal open={accion?.tipo === 'transferencia'} onClose={cerrar} title="Transferencia entre cuentas" size="md">
         {accion?.tipo === 'transferencia' && <FormTransferencia cuentas={cuentas.filter(c => c.activo)} onClose={cerrar} />}
       </Modal>
@@ -155,9 +202,6 @@ export default function BancosPage() {
       </Modal>
       <Modal open={accion?.tipo === 'reporte'} onClose={cerrar} title="Reporte de bancos" size="xl">
         {accion?.tipo === 'reporte' && <Reporte empresaId={empresaId} />}
-      </Modal>
-      <Modal open={accion?.tipo === 'movs'} onClose={cerrar} title={accion?.tipo === 'movs' ? `Movimientos · ${accion.cuenta.etiqueta}` : ''} size="xl">
-        {accion?.tipo === 'movs' && <Movimientos key={accion.cuenta.id} cuenta={accion.cuenta} />}
       </Modal>
     </div>
   )
@@ -892,11 +936,7 @@ function Movimientos({ cuenta }: { cuenta: CuentaBancaria }) {
     onSuccess: () => refrescar(),
     onError: err => toast.error(getAxiosError(err)),
   })
-  const anular = useMutation({
-    mutationFn: (id: number) => bancosApi.anular(id),
-    onSuccess: () => { refrescar(); toast.success('Movimiento anulado.') },
-    onError: err => toast.error(getAxiosError(err)),
-  })
+  const [anular, setAnular] = useState<MovimientoBanco | null>(null)
 
   const movs = data?.movimientos ?? []
   const entradas = movs.filter(m => !m.anulado && m.tipo === 'entrada').reduce((s, m) => s + m.monto, 0)
@@ -933,7 +973,7 @@ function Movimientos({ cuenta }: { cuenta: CuentaBancaria }) {
       ) : movs.length === 0 ? (
         <p className="text-sm text-center text-[#5F6B7A] py-8">Sin movimientos en este período.</p>
       ) : (
-        <div className="border border-gray-100 rounded-lg overflow-hidden max-h-[55vh] overflow-y-auto">
+        <div className="border border-gray-100 rounded-lg overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-[#F4F7FA] text-[10px] uppercase tracking-wider text-[#5F6B7A] sticky top-0">
               <tr>
@@ -959,13 +999,15 @@ function Movimientos({ cuenta }: { cuenta: CuentaBancaria }) {
                     <p className="text-[10px] text-[#5F6B7A]">
                       {ORIGEN_BANCO[m.origen] ?? m.origen}{m.categoria ? ` · ${m.categoria}` : ''}{m.referencia ? ` · ref. ${m.referencia}` : ''}{m.usuario ? ` · ${m.usuario}` : ''}{m.anulado ? ' · ANULADO' : ''}
                     </p>
+                    <EstadoAnulacion a={m.anulacion} anulado={m.anulado} />
                   </td>
                   <td className="px-3 py-2 text-right font-medium text-emerald-600">{m.tipo === 'entrada' ? m$(m.monto) : ''}</td>
                   <td className="px-3 py-2 text-right font-medium text-red-600">{m.tipo === 'salida' ? m$(m.monto) : ''}</td>
                   <td className="px-3 py-2 text-right font-semibold text-[var(--cs)]">{m$(m.saldo)}</td>
                   <td className="px-2 py-2 text-right">
-                    {!m.anulado && ['manual', 'deposito_caja', 'transferencia'].includes(m.origen) && (
-                      <button onClick={() => { if (confirm(m.origen === 'transferencia' ? '¿Anular la transferencia? Se anula en las dos cuentas.' : '¿Anular este movimiento?')) anular.mutate(m.id) }}
+                    {!m.anulado && <EnlaceDocumento d={m.documento} />}
+                    {!m.anulado && m.anulacion?.estado !== 'pendiente' && ['manual', 'deposito_caja', 'transferencia'].includes(m.origen) && (
+                      <button onClick={() => setAnular(m)}
                         title="Anular" className="p-1 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Ban size={13} /></button>
                     )}
                   </td>
@@ -976,6 +1018,11 @@ function Movimientos({ cuenta }: { cuenta: CuentaBancaria }) {
         </div>
       )}
       <p className="text-[11px] text-[#5F6B7A]">Marca ✓ los movimientos que ya aparecen en el estado de cuenta del banco. Los que vienen de ventas, compras o pagos se anulan desde ese documento.</p>
+      {anular && (
+        <AnularModal key={anular.id} titulo={`${anular.descripcion} · ${m$(anular.monto)}`}
+          aviso={anular.origen === 'transferencia' ? 'La transferencia se anula en las dos cuentas.' : undefined}
+          onAnular={d => bancosApi.anular(anular.id, d)} onHecho={refrescar} onClose={() => setAnular(null)} />
+      )}
     </div>
   )
 }

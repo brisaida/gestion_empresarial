@@ -6,6 +6,7 @@ use App\Http\Resources\TarjetaCreditoResource;
 use App\Models\CargoTarjeta;
 use App\Models\PagoTarjeta;
 use App\Models\TarjetaCredito;
+use App\Services\AnulacionService;
 use App\Services\TarjetaService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -14,7 +15,12 @@ use Illuminate\Support\Facades\DB;
 
 class TarjetaCreditoController extends ApiController
 {
-    public function __construct(private readonly TarjetaService $tarjetas) {}
+    use Concerns\AnulaConAprobacion;
+
+    public function __construct(
+        private readonly TarjetaService $tarjetas,
+        private readonly AnulacionService $anulaciones,
+    ) {}
 
     /** Tarjetas con saldo, disponible y lo cargado en el período actual. */
     public function index(Request $request): JsonResponse
@@ -56,7 +62,7 @@ class TarjetaCreditoController extends ApiController
 
         $estado = $this->tarjetas->estadoCargos($tarjeta);
 
-        $cargos = $tarjeta->cargos()->with('usuario:id,nombre')
+        $cargos = $tarjeta->cargos()->with(['usuario:id,nombre', 'pagoCompra:id,compra_id', 'devolucionCompra:id,compra_id'])
             ->when($desde, fn($q) => $q->whereDate('fecha', '>=', $desde))
             ->when($hasta, fn($q) => $q->whereDate('fecha', '<=', $hasta))
             ->get()->map(fn($c) => [
@@ -65,6 +71,11 @@ class TarjetaCreditoController extends ApiController
                 'usuario' => $c->usuario?->nombre, 'creado' => $c->created_at?->toDateTimeString(),
                 'pendiente' => isset($estado[$c->id]) ? $estado[$c->id]['pendiente'] : null,
                 'aplicado'  => isset($estado[$c->id]) ? $estado[$c->id]['aplicado'] : null,
+                'documento' => self::documento([
+                    'compra'      => $c->compra_id ?? $c->pagoCompra?->compra_id ?? $c->devolucionCompra?->compra_id,
+                    'gasto'       => $c->gasto_id,
+                    'requisicion' => $c->requisicion_id,
+                ]),
             ]);
         $pagos = $tarjeta->pagos()->with(['usuario:id,nombre', 'aplicaciones.cargo:id,descripcion,fecha'])
             ->when($desde, fn($q) => $q->whereDate('fecha', '>=', $desde))
@@ -79,11 +90,15 @@ class TarjetaCreditoController extends ApiController
                 ])->values(),
             ]);
 
+        $anulaciones = [
+            'cargo' => $this->anulaciones->ultimas('cargo_tarjeta', $cargos->pluck('id')),
+            'pago'  => $this->anulaciones->ultimas('pago_tarjeta', $pagos->pluck('id')),
+        ];
         $saldo = $saldoInicial;
         $movs  = $cargos->concat($pagos)->sortBy([['fecha', 'asc'], ['creado', 'asc']])->values()
-            ->map(function ($m) use (&$saldo) {
+            ->map(function ($m) use (&$saldo, $anulaciones) {
                 if (! $m['anulado']) $saldo += $m['tipo'] === 'cargo' ? $m['monto'] : -$m['monto'];
-                return $m + ['saldo' => round($saldo, 2)];
+                return $m + ['saldo' => round($saldo, 2), 'anulacion' => $anulaciones[$m['tipo']][$m['id']] ?? null];
             })->reverse()->values();
 
         return $this->success([
@@ -144,23 +159,13 @@ class TarjetaCreditoController extends ApiController
     public function anularPago(Request $request, PagoTarjeta $pago): JsonResponse
     {
         abort_unless($request->user()->tienePermiso($pago->empresa_id, 'finanzas'), 404);
-        try {
-            DB::transaction(fn() => $this->tarjetas->anularPago($pago, $request->user()->id));
-        } catch (\DomainException $e) {
-            return $this->error($e->getMessage(), 422);
-        }
-        return $this->success(null, 'Pago anulado.');
+        return $this->anularCon($request, $this->anulaciones, 'pago_tarjeta', $pago, 'Pago anulado.');
     }
 
     public function anularCargo(Request $request, CargoTarjeta $cargo): JsonResponse
     {
         abort_unless($request->user()->tienePermiso($cargo->empresa_id, 'finanzas'), 404);
-        try {
-            DB::transaction(fn() => $this->tarjetas->anularCargo($cargo));
-        } catch (\DomainException $e) {
-            return $this->error($e->getMessage(), 422);
-        }
-        return $this->success(null, 'Cargo anulado.');
+        return $this->anularCon($request, $this->anulaciones, 'cargo_tarjeta', $cargo, 'Cargo anulado.');
     }
 
     /* ── Helpers ──────────────────────────────────────────────────── */

@@ -11,7 +11,9 @@ import Badge from '@/components/ui/Badge'
 import { useToast } from '@/components/ui/Toast'
 import { formatCurrency, formatDate, getAxiosError, todayISO, cn } from '@/lib/utils'
 import CuentaSelect from '@/components/tarjetas/CuentaSelect'
-import type { CargoPendienteTarjeta, TarjetaCredito } from '@/types'
+import AnularModal from '@/components/anulaciones/AnularModal'
+import { EnlaceDocumento, EstadoAnulacion } from '@/components/anulaciones/EstadoAnulacion'
+import type { CargoPendienteTarjeta, MovimientoTarjeta, TarjetaCredito } from '@/types'
 
 const ORIGEN: Record<string, string> = {
   requisicion: 'Requisición', compra: 'Compra', pago_proveedor: 'Pago a proveedor', devolucion: 'Devolución', gasto: 'Gasto', manual: 'Manual',
@@ -446,19 +448,13 @@ function FormCargo({ tarjeta, onClose }: { tarjeta: TarjetaCredito; onClose: () 
 
 function Movimientos({ tarjeta, onAbonar }: { tarjeta: TarjetaCredito; onAbonar: (cargoId: number) => void }) {
   const refrescar = useRefrescar()
-  const toast = useToast()
+  const [anular, setAnular] = useState<MovimientoTarjeta | null>(null)
   const [desde, setDesde] = useState(tarjeta.ultimo_corte ?? '')
   const [hasta, setHasta] = useState('')
 
   const { data, isLoading } = useQuery({
     queryKey: ['tarjeta-movs', tarjeta.id, desde, hasta],
     queryFn:  () => tarjetasApi.movimientos(tarjeta.id, { fecha_desde: desde || undefined, fecha_hasta: hasta || undefined }).then(r => r.data.data),
-  })
-
-  const anular = useMutation({
-    mutationFn: (m: { tipo: 'cargo' | 'pago'; id: number }) => m.tipo === 'pago' ? tarjetasApi.anularPago(m.id) : tarjetasApi.anularCargo(m.id),
-    onSuccess: () => { refrescar(); toast.success('Anulado.') },
-    onError: err => toast.error(getAxiosError(err)),
   })
 
   const cargos = (data?.movimientos ?? []).filter(m => m.tipo === 'cargo' && !m.anulado).reduce((s, m) => s + m.monto, 0)
@@ -505,6 +501,7 @@ function Movimientos({ tarjeta, onAbonar }: { tarjeta: TarjetaCredito; onAbonar:
                     {m.tipo === 'pago' && (m.aplicado_a?.length ?? 0) > 0 && (
                       <p className="text-[10px] text-[var(--cp)]">Aplicado a: {m.aplicado_a!.map(a => `${a.descripcion ?? 'cargo'} (${formatCurrency(a.monto)})`).join(' · ')}</p>
                     )}
+                    <EstadoAnulacion a={m.anulacion} anulado={m.anulado} />
                   </td>
                   <td className="px-3 py-2 text-right font-medium text-[var(--cs)]">{m.tipo === 'cargo' ? formatCurrency(m.monto) : ''}</td>
                   <td className="px-3 py-2 text-right font-medium text-emerald-600">{m.tipo === 'pago' ? formatCurrency(m.monto) : ''}</td>
@@ -514,8 +511,9 @@ function Movimientos({ tarjeta, onAbonar }: { tarjeta: TarjetaCredito; onAbonar:
                       <button onClick={() => onAbonar(m.id)} title="Abonar a este cargo"
                         className="p-1 rounded text-[var(--cp)] hover:bg-[var(--cp)]/10"><HandCoins size={13} /></button>
                     )}
-                    {!m.anulado && (m.tipo === 'pago' || m.origen === 'manual') && (
-                      <button onClick={() => { if (confirm('¿Anular este movimiento?')) anular.mutate(m) }} title="Anular"
+                    {!m.anulado && m.tipo === 'cargo' && m.origen !== 'manual' && <EnlaceDocumento d={m.documento} />}
+                    {!m.anulado && m.anulacion?.estado !== 'pendiente' && (m.tipo === 'pago' || m.origen === 'manual') && (
+                      <button onClick={() => setAnular(m)} title="Anular"
                         className="p-1 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Ban size={13} /></button>
                     )}
                   </td>
@@ -526,6 +524,12 @@ function Movimientos({ tarjeta, onAbonar }: { tarjeta: TarjetaCredito; onAbonar:
         </div>
       )}
       <p className="text-[11px] text-[#5F6B7A]">Los cargos de requisiciones y compras se corrigen desde el documento: al cancelarlo o cambiar su forma de pago, el cargo se anula solo.</p>
+      {anular && (
+        <AnularModal key={`${anular.tipo}${anular.id}`} titulo={`${anular.descripcion} · ${formatCurrency(anular.monto)}`}
+          aviso={anular.tipo === 'pago' ? 'Los cargos que cubría vuelven a quedar pendientes y el dinero regresa a la cuenta de donde salió.' : undefined}
+          onAnular={d => anular.tipo === 'pago' ? tarjetasApi.anularPago(anular.id, d) : tarjetasApi.anularCargo(anular.id, d)}
+          onHecho={refrescar} onClose={() => setAnular(null)} />
+      )}
     </div>
   )
 }

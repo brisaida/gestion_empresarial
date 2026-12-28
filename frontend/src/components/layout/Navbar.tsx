@@ -111,7 +111,7 @@ export default function Navbar({ collapsed, onToggle }: Props) {
                   <Lock size={15} className="text-[var(--cp)]" />
                   Cambiar contraseña
                 </button>
-                {hasPerm('firmar') && (
+                {hasPerm('firmar|aprobar_anulaciones') && (
                   <button
                     onClick={() => { setUserMenu(false); setPinOpen(true) }}
                     className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-[var(--cs)] hover:bg-gray-50 transition-colors font-medium"

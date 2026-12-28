@@ -7,6 +7,7 @@ use App\Models\User;
 use DomainException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Autorización de documentos (requisiciones, cotizaciones) con firma y sello
@@ -22,12 +23,7 @@ class AutorizacionService
         if ($documento->autorizado_at) {
             throw new DomainException('Este documento ya fue autorizado.');
         }
-        if (! $usuario->pin_firma) {
-            throw new DomainException('Primero configura tu PIN de autorización (menú de usuario → PIN de autorización).');
-        }
-        if (! Hash::check($pin, $usuario->pin_firma)) {
-            throw new DomainException('PIN incorrecto.');
-        }
+        $this->verificarPin($usuario, $pin);
 
         $empresa = Empresa::findOrFail($documento->empresa_id);
         if (! $empresa->firma_imagen && ! $empresa->sello_imagen) {
@@ -38,6 +34,23 @@ class AutorizacionService
             'autorizado_por' => $usuario->id,
             'autorizado_at'  => now(),
         ]);
+    }
+
+    /** PIN personal del usuario; tras 5 intentos fallidos hay que esperar un minuto. */
+    public function verificarPin(User $usuario, string $pin): void
+    {
+        if (! $usuario->pin_firma) {
+            throw new DomainException('Primero configura tu PIN de autorización (menú de usuario → PIN de autorización).');
+        }
+        $clave = "pin-autorizacion:{$usuario->id}";
+        if (RateLimiter::tooManyAttempts($clave, 5)) {
+            throw new DomainException('Demasiados intentos con el PIN. Espera un minuto y vuelve a intentar.');
+        }
+        if (! Hash::check($pin, $usuario->pin_firma)) {
+            RateLimiter::hit($clave, 60);
+            throw new DomainException('PIN incorrecto.');
+        }
+        RateLimiter::clear($clave);
     }
 
     /** Firma, sello y datos de quien autorizó; null si el documento no está autorizado. */

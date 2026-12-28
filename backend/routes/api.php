@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\ProductoController;
 use App\Http\Controllers\Api\ProveedorController;
 use App\Http\Controllers\Api\TransferenciaController;
 use App\Http\Controllers\Api\UnidadMedidaController;
+use App\Http\Controllers\Api\AnulacionController;
 use App\Http\Controllers\Api\CotizacionController;
 use App\Http\Controllers\Api\CuentasPorCobrarController;
 use App\Http\Controllers\Api\CuentasPorPagarController;
@@ -209,6 +210,15 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('categorias-gasto',             [GastoController::class, 'categorias']);
         Route::post('categorias-gasto',            [GastoController::class, 'guardarCategoria']);
         Route::put('categorias-gasto/{categoria}', [GastoController::class, 'guardarCategoria']);
+    });
+
+    // Anulaciones de tarjetas y bancos con aprobación (quién aprueba lo decide el permiso del rol)
+    Route::middleware('permiso:finanzas|aprobar_anulaciones')->group(function () {
+        Route::get('anulaciones',                      [AnulacionController::class, 'index']);
+        Route::get('anulaciones/resumen',              [AnulacionController::class, 'resumen']);
+        Route::put('anulaciones/configuracion',        [AnulacionController::class, 'configurar']);
+        Route::post('anulaciones/{solicitud}/aprobar', [AnulacionController::class, 'aprobar']);
+        Route::post('anulaciones/{solicitud}/rechazar', [AnulacionController::class, 'rechazar']);
     });
 
     // Cobrar abonos lo puede hacer quien vende o quien lleva finanzas; pagar a proveedores, quien compra o finanzas

@@ -16,6 +16,7 @@ export const MODULOS: ModuloDefinicion[] = [
   { key: 'ver_costos',    label: 'Ver precios de costo', descripcion: 'Mostrar precio de costo en productos y compras' },
   { key: 'finanzas',      label: 'Finanzas',             descripcion: 'Cuentas por cobrar y por pagar, tarjetas de crédito y bancos' },
   { key: 'reportes',      label: 'Reportes',             descripcion: 'Ver reportes de ingresos y productos más vendidos' },
+  { key: 'aprobar_anulaciones', label: 'Aprobar anulaciones', descripcion: 'Aprobar con PIN las anulaciones de tarjetas y bancos' },
   { key: 'firmar',        label: 'Autorizar documentos', descripcion: 'Firmar y sellar requisiciones y cotizaciones con PIN' },
 ]
 

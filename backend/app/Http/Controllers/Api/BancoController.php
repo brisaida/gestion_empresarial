@@ -9,6 +9,7 @@ use App\Models\Empresa;
 use App\Models\MovimientoApartado;
 use App\Models\MovimientoBanco;
 use App\Models\TarjetaCredito;
+use App\Services\AnulacionService;
 use App\Services\BancoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,7 +17,12 @@ use Illuminate\Support\Facades\DB;
 
 class BancoController extends ApiController
 {
-    public function __construct(private readonly BancoService $bancos) {}
+    use Concerns\AnulaConAprobacion;
+
+    public function __construct(
+        private readonly BancoService $bancos,
+        private readonly AnulacionService $anulaciones,
+    ) {}
 
     /* ── Cuentas ─────────────────────────────────────────────────── */
     public function index(Request $request): JsonResponse
@@ -64,20 +70,34 @@ class BancoController extends ApiController
                 ->selectRaw("COALESCE(SUM({$signo}), 0) as s")->value('s');
         }
 
-        $movs = $cuenta->movimientos()->with(['usuario:id,nombre', 'categoria:id,nombre'])
+        $movs = $cuenta->movimientos()->with(['usuario:id,nombre', 'categoria:id,nombre', 'abonoVenta:id,venta_id', 'pagoCompra:id,compra_id',
+                'pagoTarjeta:id,tarjeta_credito_id', 'devolucionVenta:id,venta_id', 'devolucionCompra:id,compra_id'])
             ->when($desde, fn($q) => $q->whereDate('fecha', '>=', $desde))
             ->when($hasta, fn($q) => $q->whereDate('fecha', '<=', $hasta))
             ->when($request->filled('conciliado'), fn($q) => $q->where('conciliado', $request->boolean('conciliado')))
             ->orderBy('fecha')->orderBy('id')->get();
 
+        // Una transferencia tiene una sola solicitud para sus dos movimientos
+        $grupos = MovimientoBanco::whereIn('grupo', $movs->pluck('grupo')->filter())->get(['id', 'grupo'])->groupBy('grupo');
+        $anulaciones = $this->anulaciones->ultimas('movimiento_banco', $movs->pluck('id')->concat($grupos->flatten()->pluck('id'))->unique());
+
         $saldo = $saldoInicial;
-        $lista = $movs->map(function ($m) use (&$saldo) {
+        $lista = $movs->map(function ($m) use (&$saldo, $grupos, $anulaciones) {
+            $ids = $m->grupo ? $grupos[$m->grupo]->pluck('id') : collect([$m->id]);
             if (! $m->anulado) $saldo += $m->tipo === 'entrada' ? (float) $m->monto : -(float) $m->monto;
             return [
                 'id' => $m->id, 'fecha' => $m->fecha->toDateString(), 'tipo' => $m->tipo, 'monto' => (float) $m->monto,
                 'descripcion' => $m->descripcion, 'origen' => $m->origen, 'referencia' => $m->referencia,
                 'categoria' => $m->categoria?->nombre, 'conciliado' => (bool) $m->conciliado, 'anulado' => (bool) $m->anulado,
                 'usuario' => $m->usuario?->nombre, 'saldo' => round($saldo, 2),
+                'anulacion' => $ids->map(fn($id) => $anulaciones[$id] ?? null)->filter()
+                    ->sortByDesc(fn($a) => $a['estado'] !== 'rechazada')->first(),
+                'documento' => self::documento([
+                    'venta'   => $m->venta_id ?? $m->abonoVenta?->venta_id ?? $m->devolucionVenta?->venta_id,
+                    'compra'  => $m->compra_id ?? $m->pagoCompra?->compra_id ?? $m->devolucionCompra?->compra_id,
+                    'tarjeta' => $m->pagoTarjeta?->tarjeta_credito_id,
+                    'gasto'   => $m->gasto_id,
+                ]),
             ];
         })->reverse()->values();
 
@@ -138,7 +158,7 @@ class BancoController extends ApiController
     public function anular(Request $request, MovimientoBanco $movimiento): JsonResponse
     {
         $this->verificar($request, $movimiento->empresa_id);
-        return $this->ejecutar(fn() => $this->bancos->anularMovimiento($movimiento), 'Movimiento anulado.');
+        return $this->anularCon($request, $this->anulaciones, 'movimiento_banco', $movimiento, 'Movimiento anulado.');
     }
 
     public function conciliar(Request $request, MovimientoBanco $movimiento): JsonResponse

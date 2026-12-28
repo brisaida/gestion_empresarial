@@ -229,12 +229,17 @@ class BancoService
         return $grupo;
     }
 
-    public function anularMovimiento(MovimientoBanco $m): void
+    public function validarAnular(MovimientoBanco $m): void
     {
         if ($m->anulado) throw new DomainException('El movimiento ya está anulado.');
         if (! in_array($m->origen, ['manual', 'deposito_caja', 'transferencia'], true)) {
             throw new DomainException('Este movimiento viene de un documento (venta, compra, pago…); se anula al cancelar o anular ese documento.');
         }
+    }
+
+    public function anularMovimiento(MovimientoBanco $m): void
+    {
+        $this->validarAnular($m);
         $m->grupo
             ? MovimientoBanco::where('grupo', $m->grupo)->update(['anulado' => true])
             : $m->update(['anulado' => true]);

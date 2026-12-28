@@ -43,7 +43,7 @@ The system is sold to different companies: build features generic and configurab
 Every data record is scoped by `empresa_id`. Users belong to multiple companies with different roles per company. The frontend stores `state.empresaActiva` (current company) and every API request includes `empresa_id` as a parameter.
 
 ### Permission system (módulos)
-Each role has a `modulos` JSON array: `null` = full access, otherwise an allowlist of strings (`ventas`, `compras`, `inventario`, `catalogos`, `cotizaciones`, `traslados`, `reportes`, `configuracion`, `finanzas`, `ver_costos`, `dashboard`). Roles are global (not per empresa) and managed by the super admin; the role is assigned per empresa in `usuarios_empresas`. The list of modules lives in `frontend/src/lib/modulos.ts`.
+Each role has a `modulos` JSON array: `null` = full access, otherwise an allowlist of strings (`ventas`, `compras`, `inventario`, `catalogos`, `cotizaciones`, `traslados`, `reportes`, `configuracion`, `finanzas`, `ver_costos`, `dashboard`, `firmar`, `aprobar_anulaciones`). Roles are global (not per empresa) and managed by the super admin; the role is assigned per empresa in `usuarios_empresas`. The list of modules lives in `frontend/src/lib/modulos.ts`.
 
 - **Backend:** `middleware('permiso:modulo')` → `TienePermiso.php` enforces it. OR syntax: `permiso:ventas|finanzas`. Inside controllers: `$request->user()->tienePermiso($empresaId, 'ventas|finanzas')`  
 - **Frontend:** `usePermisos().hasPerm('modulo')` → `<Guard perm="modulo">` wraps routes  
@@ -95,6 +95,7 @@ All ledgers follow the same rules: amounts are recalculated from their rows, and
 - **Devoluciones** — `DevolucionService`: `devoluciones_venta` (DEV-) and `devoluciones_compra` (DPV-), proportional amounts, stock returns, refund to cash/saldo/card/bank. Cancelling a sale or purchase requires a `motivo`.
 - **Tarjetas de crédito de la empresa** — `TarjetaService`: `cargos_tarjeta` generated from requisiciones/compras/supplier payments paid with `metodo_pago = tarjeta`; a compra linked to an already-charged requisición reuses that charge (no double charge). `pagos_tarjeta` = payments to the bank.
 - **Bancos** — `BancoService`: `cuentas_bancarias` (HNL or USD), `movimientos_banco` with running balance. Sales/abonos/compras/pagos with tarjeta/transferencia/cheque create movements automatically on the selected account or the empresa default (`empresas.config_bancos`). POS commission per account. Documents are in lempiras, so only HNL accounts link to documents; USD accounts move by manual entries and transfers (`monto_destino`). Cash deposits subtract from the caja's expected cash (`SesionCajaController::calcularResumen`).
+- **Anulaciones con aprobación** — `AnulacionService`, `solicitudes_anulacion`, screen `/anulaciones`. Optional per empresa (`empresas.aprobar_anulaciones`, off by default). Card payments/manual charges and manual bank movements must be annulled through `AnulacionService::anular()`, never by calling `TarjetaService`/`BancoService` directly. Approvers are whoever has the `aprobar_anulaciones` module (or full access) plus their PIN.
 - **Reports** — margin is computed without ISV and net of returns (`DashboardController::devueltoPorLinea()`).
 
 ### Bitácora (audit log)

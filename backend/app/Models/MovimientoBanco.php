@@ -41,6 +41,31 @@ class MovimientoBanco extends Model
         return $this->belongsTo(CuentaBancaria::class, 'cuenta_bancaria_id');
     }
 
+    public function abonoVenta()
+    {
+        return $this->belongsTo(AbonoVenta::class);
+    }
+
+    public function pagoCompra()
+    {
+        return $this->belongsTo(PagoCompra::class);
+    }
+
+    public function pagoTarjeta()
+    {
+        return $this->belongsTo(PagoTarjeta::class);
+    }
+
+    public function devolucionVenta()
+    {
+        return $this->belongsTo(DevolucionVenta::class);
+    }
+
+    public function devolucionCompra()
+    {
+        return $this->belongsTo(DevolucionCompra::class);
+    }
+
     public function categoria()
     {
         return $this->belongsTo(CategoriaBanco::class, 'categoria_banco_id');

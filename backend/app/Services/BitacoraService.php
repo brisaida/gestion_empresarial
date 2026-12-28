@@ -50,6 +50,7 @@ class BitacoraService
         \App\Models\MovimientoBanco::class => ['finanzas', 'Movimiento bancario'],
         \App\Models\CategoriaBanco::class  => ['finanzas', 'Categoría de banco'],
         \App\Models\ApartadoBanco::class   => ['finanzas', 'Apartado de banco'],
+        \App\Models\SolicitudAnulacion::class => ['finanzas', 'Solicitud de anulación'],
         \App\Models\Gasto::class           => ['finanzas', 'Gasto'],
         \App\Models\CategoriaGasto::class  => ['finanzas', 'Categoría de gasto'],
         \App\Models\GastoFijo::class       => ['finanzas', 'Gasto fijo'],
@@ -70,6 +71,7 @@ class BitacoraService
         'tarjeta_credito_id' => 'Tarjeta', 'cuenta_bancaria_id' => 'Cuenta bancaria', 'correo' => 'Correo', 'rtn' => 'RTN',
         'es_super_admin' => 'Super admin', 'password' => 'Contraseña', 'pin_firma' => 'PIN de firma', 'isv_rate' => 'ISV de la empresa',
         'monto' => 'Monto', 'fecha' => 'Fecha', 'referencia' => 'Referencia', 'observaciones' => 'Observaciones',
+        'aprobar_anulaciones' => 'Pedir aprobación para anular', 'nota_resolucion' => 'Nota', 'resuelto_por' => 'Resuelto por',
     ];
 
     private static bool $pausada = false;

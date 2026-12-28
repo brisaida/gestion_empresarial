@@ -1,4 +1,5 @@
 import client from './client'
+import type { ResultadoAnular, SolicitudAnulacion } from '@/types'
 import type {
   PaginatedResponse, ApiResponse,
   Categoria, Marca, UnidadMedida, Proveedor, Cliente, Bodega,
@@ -339,10 +340,20 @@ export const tarjetasApi = {
   cargosPendientes: (id: number) => client.get<ApiResponse<CargoPendienteTarjeta[]>>(`/tarjetas-credito/${id}/cargos-pendientes`),
   pagar:       (id: number, data: unknown) => client.post<ApiResponse<TarjetaCredito>>(`/tarjetas-credito/${id}/pagos`, data),
   cargo:       (id: number, data: unknown) => client.post<ApiResponse<TarjetaCredito>>(`/tarjetas-credito/${id}/cargos`, data),
-  anularPago:  (pagoId: number) => client.post(`/pagos-tarjeta/${pagoId}/anular`),
-  anularCargo: (cargoId: number) => client.post(`/cargos-tarjeta/${cargoId}/anular`),
+  anularPago:  (pagoId: number, datos: { motivo?: string; pin?: string } = {}) => client.post<ApiResponse<ResultadoAnular>>(`/pagos-tarjeta/${pagoId}/anular`, datos),
+  anularCargo: (cargoId: number, datos: { motivo?: string; pin?: string } = {}) => client.post<ApiResponse<ResultadoAnular>>(`/cargos-tarjeta/${cargoId}/anular`, datos),
   requisicionesPendientes: (empresa_id: number, proveedor_id?: number | null) =>
     client.get<ApiResponse<RequisicionConTarjeta[]>>('/requisiciones-con-tarjeta', { params: { empresa_id, proveedor_id: proveedor_id || undefined } }),
+}
+
+// ── Anulaciones con aprobación (tarjetas y bancos) ─────────────────────────
+export const anulacionesApi = {
+  resumen:    (empresa_id: number) => client.get<ApiResponse<{ activo: boolean; pendientes: number }>>('/anulaciones/resumen', { params: { empresa_id } }),
+  list:       (params: Record<string, unknown>) =>
+    client.get<ApiResponse<{ solicitudes: SolicitudAnulacion[]; pagina: number; paginas: number }>>('/anulaciones', { params }),
+  configurar: (empresa_id: number, activo: boolean) => client.put('/anulaciones/configuracion', { empresa_id, activo }),
+  aprobar:    (id: number, pin: string) => client.post(`/anulaciones/${id}/aprobar`, { pin }),
+  rechazar:   (id: number, nota: string) => client.post(`/anulaciones/${id}/rechazar`, { nota }),
 }
 
 // ── Bancos ─────────────────────────────────────────────────────────────────
@@ -362,7 +373,7 @@ export const bancosApi = {
   actualizarApartado: (id: number, data: unknown) => client.put<ApiResponse<ApartadoBanco>>(`/apartados-banco/${id}`, data),
   eliminarApartado:   (id: number) => client.delete(`/apartados-banco/${id}`),
   moverApartado:      (id: number, data: { tipo: 'agregar' | 'retirar'; monto: number; nota: string | null }) => client.post<ApiResponse<ApartadoBanco>>(`/apartados-banco/${id}/movimiento`, data),
-  anular:        (movId: number) => client.post(`/movimientos-banco/${movId}/anular`),
+  anular:        (movId: number, datos: { motivo?: string; pin?: string } = {}) => client.post<ApiResponse<ResultadoAnular>>(`/movimientos-banco/${movId}/anular`, datos),
   conciliar:     (movId: number, conciliado: boolean) => client.post(`/movimientos-banco/${movId}/conciliar`, { conciliado }),
   configuracion: (empresa_id: number) =>
     client.get<ApiResponse<{ defectos: DefectosBanco; categorias: CategoriaBanco[] }>>('/bancos/configuracion', { params: { empresa_id } }),
