@@ -15,7 +15,8 @@ import type { EstadoAnulacion, SolicitudAnulacion } from '@/types'
 const fmt = (s: SolicitudAnulacion) => new Intl.NumberFormat('es-HN', { style: 'currency', currency: s.moneda }).format(s.monto)
 const ESTADOS: [EstadoAnulacion | '', string][] = [['pendiente', 'Pendientes'], ['aprobada', 'Aprobadas'], ['rechazada', 'Rechazadas'], ['', 'Todas']]
 const COLOR = { pendiente: 'yellow', aprobada: 'green', rechazada: 'red' } as const
-const TIPO = { pago_tarjeta: 'Pago de tarjeta', cargo_tarjeta: 'Cargo de tarjeta', movimiento_banco: 'Movimiento de banco' }
+const TIPO = { pago_tarjeta: 'Pago de tarjeta', cargo_tarjeta: 'Cargo de tarjeta', movimiento_banco: 'Movimiento de banco',
+  abono: 'Abono de cliente', pago_proveedor: 'Pago a proveedor', gasto: 'Gasto', venta: 'Venta', compra: 'Compra' }
 
 export default function AnulacionesPage() {
   const { state } = useAuth()
@@ -43,15 +44,15 @@ export default function AnulacionesPage() {
     <div className="space-y-5 max-w-5xl mx-auto">
       <div>
         <h1 className="text-xl font-bold text-[var(--cs)]">Anulaciones</h1>
-        <p className="text-sm text-[#5F6B7A]">Solicitudes para anular pagos y cargos de tarjetas, y movimientos de bancos. Los saldos cambian solo al aprobarlas.</p>
+        <p className="text-sm text-[#5F6B7A]">Solicitudes para anular ventas, compras, abonos, pagos, gastos y movimientos de tarjetas y bancos. Nada cambia hasta que se aprueban.</p>
       </div>
 
       {aprueba && !cargando && (
         <label className="flex items-start gap-3 bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-4 cursor-pointer">
           <input type="checkbox" checked={activo} disabled={configurar.isPending} onChange={e => configurar.mutate(e.target.checked)} className="mt-1 rounded accent-[var(--cp)]" />
           <span>
-            <span className="block text-sm font-semibold text-[var(--cs)]">Pedir aprobación para anular en tarjetas y bancos</span>
-            <span className="block text-xs text-[#5F6B7A]">Aprueban los roles con acceso total o con el permiso "Aprobar anulaciones". Si está apagado, quien tiene Finanzas anula directo.</span>
+            <span className="block text-sm font-semibold text-[var(--cs)]">Pedir aprobación para anular</span>
+            <span className="block text-xs text-[#5F6B7A]">Aplica a ventas, compras, abonos, pagos a proveedores, gastos, tarjetas y bancos. Aprueban los roles con acceso total o con el permiso "Aprobar anulaciones". Si está apagado, cada quien anula directo.</span>
           </span>
         </label>
       )}
@@ -120,7 +121,7 @@ function Resolver({ s, aprobar, onClose }: { s: SolicitudAnulacion; aprobar: boo
   const enviar = useMutation({
     mutationFn: () => aprobar ? anulacionesApi.aprobar(s.id, pin) : anulacionesApi.rechazar(s.id, nota.trim()),
     onSuccess: () => {
-      for (const k of ['anulaciones', 'tarjetas', 'tarjeta-movs', 'tarjeta-pendientes', 'cuentas-banco', 'banco-movs', 'caja-actual']) qc.invalidateQueries({ queryKey: [k] })
+      qc.invalidateQueries() // puede cambiar saldos, stock, caja y bancos
       toast.success(aprobar ? 'Anulación aprobada.' : 'Solicitud rechazada.')
       onClose()
     },

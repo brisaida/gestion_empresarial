@@ -23,6 +23,7 @@ class AbonoVentaResource extends JsonResource
             'usuario'        => $this->whenLoaded('usuario', fn() => $this->usuario?->nombre),
             'numero_factura' => $this->whenLoaded('venta', fn() => $this->venta?->numero_factura),
             'cliente'        => $this->whenLoaded('cliente', fn() => $this->cliente?->nombre),
+            'anulacion' => $this->whenLoaded('ultimaAnulacion', fn() => $this->ultimaAnulacion?->resumen()),
             'created_at'     => $this->created_at?->toDateTimeString(),
         ];
     }

@@ -2,18 +2,23 @@
 
 namespace App\Services;
 
+use App\Models\AbonoVenta;
 use App\Models\CargoTarjeta;
+use App\Models\Compra;
 use App\Models\Empresa;
+use App\Models\Gasto;
 use App\Models\MovimientoBanco;
+use App\Models\PagoCompra;
 use App\Models\PagoTarjeta;
 use App\Models\SolicitudAnulacion;
 use App\Models\User;
+use App\Models\Venta;
 use DomainException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Anulaciones con aprobación en tarjetas de crédito y bancos.
+ * Anulaciones con aprobación: tarjetas, bancos, abonos, pagos a proveedores, gastos, ventas y compras.
  *
  * Quién aprueba lo decide el permiso PERMISO del rol, no el nombre del rol.
  * - Empresa sin la opción activada: se anula directo.
@@ -24,15 +29,24 @@ class AnulacionService
 {
     public const PERMISO = 'aprobar_anulaciones';
 
-    private const MODELOS = [
+    public const MODELOS = [
         'pago_tarjeta'     => PagoTarjeta::class,
         'cargo_tarjeta'    => CargoTarjeta::class,
         'movimiento_banco' => MovimientoBanco::class,
+        'abono'            => AbonoVenta::class,
+        'pago_proveedor'   => PagoCompra::class,
+        'gasto'            => Gasto::class,
+        'venta'            => Venta::class,
+        'compra'           => Compra::class,
     ];
 
     public function __construct(
         private readonly TarjetaService $tarjetas,
         private readonly BancoService $bancos,
+        private readonly CreditoService $credito,
+        private readonly CuentasPorPagarService $cxp,
+        private readonly GastoService $gastos,
+        private readonly CancelacionService $cancelaciones,
         private readonly AutorizacionService $autorizacion,
     ) {}
 
@@ -57,7 +71,7 @@ class AnulacionService
                 throw new DomainException('Ya hay una solicitud de anulación pendiente para este registro.');
             }
             if (! $requiere) {
-                $this->ejecutar($tipo, $registro, $usuario);
+                $this->ejecutar($tipo, $registro, $usuario, (string) $motivo);
                 return 'anulado';
             }
 
@@ -67,9 +81,9 @@ class AnulacionService
                 'tipo'           => $tipo,
                 'registro_id'    => $registro->id,
                 'descripcion'    => $this->describir($tipo, $registro),
-                'monto'          => $registro->monto,
+                'monto'          => $registro->monto ?? $registro->total,
                 'moneda'         => $registro instanceof MovimientoBanco ? $registro->cuenta->moneda : 'HNL',
-                'fecha_registro' => $registro->fecha,
+                'fecha_registro' => $registro->fecha ?? $registro->fecha_venta ?? $registro->fecha_compra,
                 'motivo'         => $motivo,
                 'estado'         => $aprueba ? 'aprobada' : 'pendiente',
                 'solicitado_por' => $usuario->id,
@@ -78,7 +92,7 @@ class AnulacionService
             ]);
             if (! $aprueba) return 'pendiente';
 
-            $this->ejecutar($tipo, $registro, $usuario);
+            $this->ejecutar($tipo, $registro, $usuario, $motivo);
             return 'anulado';
         });
     }
@@ -90,7 +104,7 @@ class AnulacionService
 
         DB::transaction(function () use ($s, $usuario) {
             $s = $this->tomarPendiente($s);
-            $this->ejecutar($s->tipo, $this->bloquear($s->tipo, $s->registro_id), $usuario);
+            $this->ejecutar($s->tipo, $this->bloquear($s->tipo, $s->registro_id), $usuario, $s->motivo);
             $s->update(['estado' => 'aprobada', 'resuelto_por' => $usuario->id, 'resuelto_at' => now()]);
         });
     }
@@ -116,10 +130,7 @@ class AnulacionService
     {
         return SolicitudAnulacion::with(['solicitante:id,nombre', 'aprobador:id,nombre'])
             ->where('tipo', $tipo)->whereIn('registro_id', $ids)->orderBy('id')->get()
-            ->mapWithKeys(fn($s) => [$s->registro_id => [
-                'estado' => $s->estado, 'motivo' => $s->motivo, 'solicitante' => $s->solicitante?->nombre,
-                'aprobador' => $s->aprobador?->nombre, 'nota' => $s->nota_resolucion,
-            ]])->all();
+            ->mapWithKeys(fn($s) => [$s->registro_id => $s->resumen()])->all();
     }
 
     /* ── Internos ────────────────────────────────────────────────── */
@@ -162,15 +173,25 @@ class AnulacionService
             'pago_tarjeta'     => $this->tarjetas->validarAnularPago($r),
             'cargo_tarjeta'    => $this->tarjetas->validarAnularCargo($r),
             'movimiento_banco' => $this->bancos->validarAnular($r),
+            'abono'            => $this->credito->validarAnularAbono($r),
+            'pago_proveedor'   => $this->cxp->validarAnularPago($r),
+            'gasto'            => $this->gastos->validarAnular($r),
+            'venta'            => $this->cancelaciones->validarVenta($r),
+            'compra'           => $this->cancelaciones->validarCompra($r),
         };
     }
 
-    private function ejecutar(string $tipo, Model $r, User $usuario): void
+    private function ejecutar(string $tipo, Model $r, User $usuario, string $motivo): void
     {
         match ($tipo) {
             'pago_tarjeta'     => $this->tarjetas->anularPago($r, $usuario->id),
             'cargo_tarjeta'    => $this->tarjetas->anularCargo($r),
             'movimiento_banco' => $this->bancos->anularMovimiento($r),
+            'abono'            => $this->credito->anularAbono($r, $usuario->id),
+            'pago_proveedor'   => $this->cxp->anularPago($r, $usuario->id),
+            'gasto'            => $this->gastos->anular($r, $motivo, $usuario->id),
+            'venta'            => $this->cancelaciones->cancelarVenta($r, $motivo, $usuario->id),
+            'compra'           => $this->cancelaciones->cancelarCompra($r, $motivo, $usuario->id),
         };
     }
 
@@ -180,6 +201,11 @@ class AnulacionService
             'pago_tarjeta'     => "Pago de tarjeta {$r->tarjeta->etiqueta()}" . ($r->referencia ? " · ref. {$r->referencia}" : ''),
             'cargo_tarjeta'    => "Cargo a {$r->tarjeta->etiqueta()} · {$r->descripcion}",
             'movimiento_banco' => "{$r->cuenta->etiqueta()} · {$r->descripcion}",
+            'abono'            => 'Abono a la factura ' . ($r->venta?->numero_factura ?? "#{$r->venta_id}") . ($r->cliente ? " · {$r->cliente->nombre}" : ''),
+            'pago_proveedor'   => 'Pago a la factura ' . ($r->compra?->numero_factura ?? "#{$r->compra_id}") . ($r->proveedor ? " · {$r->proveedor->nombre}" : ''),
+            'gasto'            => "Gasto {$r->numero} · {$r->descripcion}",
+            'venta'            => 'Venta ' . ($r->numero_factura ?? "#{$r->id}") . ' · ' . ($r->cliente?->nombre ?? 'Consumidor final'),
+            'compra'           => 'Compra ' . ($r->numero_factura ?? "#{$r->id}") . ($r->proveedor ? " · {$r->proveedor->nombre}" : ''),
         };
     }
 }

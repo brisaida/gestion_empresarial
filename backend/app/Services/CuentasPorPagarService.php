@@ -144,17 +144,18 @@ class CuentasPorPagarService
     }
 
     /** @throws DomainException */
+    public function validarAnularPago(PagoCompra $pago): void
+    {
+        if ($pago->anulado) throw new DomainException('El pago ya está anulado.');
+        if (Compra::whereKey($pago->compra_id)->value('estado') === 'cancelada') throw new DomainException('La compra está cancelada.');
+    }
+
+    /** @throws DomainException */
     public function anularPago(PagoCompra $pago, int $usuarioId): PagoCompra
     {
         $pago = PagoCompra::lockForUpdate()->findOrFail($pago->id);
-        if ($pago->anulado) {
-            throw new DomainException('El pago ya está anulado.');
-        }
-
         $compra = Compra::lockForUpdate()->findOrFail($pago->compra_id);
-        if ($compra->estado === 'cancelada') {
-            throw new DomainException('La compra está cancelada.');
-        }
+        $this->validarAnularPago($pago);
 
         $pago->update(['anulado' => true, 'anulado_por' => $usuarioId, 'anulado_at' => now()]);
         app(TarjetaService::class)->anularPorPagoProveedor($pago);

@@ -10,7 +10,7 @@ use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** Solicitudes de anulación de tarjetas y bancos: las ve finanzas; las resuelve quien tiene el permiso. */
+/** Solicitudes de anulación: finanzas y quien aprueba ven todas; quien vende o compra, solo las suyas. */
 class AnulacionController extends ApiController
 {
     public function __construct(private readonly AnulacionService $anulaciones) {}
@@ -22,7 +22,7 @@ class AnulacionController extends ApiController
         return $this->success([
             'activo'     => (bool) Empresa::findOrFail($empresaId)->aprobar_anulaciones,
             'tiene_pin'  => (bool) $request->user()->pin_firma,
-            'pendientes' => SolicitudAnulacion::where('empresa_id', $empresaId)->where('estado', 'pendiente')->count(),
+            'pendientes' => $this->visibles($request, $empresaId)->where('estado', 'pendiente')->count(),
         ]);
     }
 
@@ -31,8 +31,7 @@ class AnulacionController extends ApiController
         $empresaId = $this->empresa($request);
         $request->validate(['estado' => ['nullable', 'in:pendiente,aprobada,rechazada']]);
 
-        $lista = SolicitudAnulacion::with(['solicitante:id,nombre', 'aprobador:id,nombre'])
-            ->where('empresa_id', $empresaId)
+        $lista = $this->visibles($request, $empresaId)->with(['solicitante:id,nombre', 'aprobador:id,nombre'])
             ->when($request->filled('estado'), fn($q) => $q->where('estado', $request->input('estado')))
             ->orderByDesc('id')->paginate(25);
 
@@ -85,8 +84,15 @@ class AnulacionController extends ApiController
         return $id;
     }
 
+    private function visibles(Request $request, int $empresaId)
+    {
+        $todas = $request->user()->tienePermiso($empresaId, 'finanzas|' . AnulacionService::PERMISO);
+        return SolicitudAnulacion::where('empresa_id', $empresaId)
+            ->when(! $todas, fn($q) => $q->where('solicitado_por', $request->user()->id));
+    }
+
     private function verificar(Request $request, int $empresaId): void
     {
-        abort_unless($request->user()->tienePermiso($empresaId, 'finanzas|' . AnulacionService::PERMISO), 404);
+        abort_unless($request->user()->tienePermiso($empresaId, 'ventas|compras|finanzas|' . AnulacionService::PERMISO), 404);
     }
 }

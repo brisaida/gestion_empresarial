@@ -8,6 +8,7 @@ use App\Models\AbonoVenta;
 use App\Models\Cliente;
 use App\Models\Empresa;
 use App\Models\Venta;
+use App\Services\AnulacionService;
 use App\Services\CreditoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,7 +17,12 @@ use Illuminate\Support\Facades\DB;
 
 class CuentasPorCobrarController extends ApiController
 {
-    public function __construct(private readonly CreditoService $credito) {}
+    use Concerns\AnulaConAprobacion;
+
+    public function __construct(
+        private readonly CreditoService $credito,
+        private readonly AnulacionService $anulaciones,
+    ) {}
 
     /* ── Resumen por cliente con antigüedad de saldos ─────────────── */
     public function resumen(Request $request): JsonResponse
@@ -60,7 +66,7 @@ class CuentasPorCobrarController extends ApiController
             ->orderBy('fecha_vencimiento')->orderBy('id')
             ->get();
 
-        $abonos = AbonoVenta::with(['venta:id,numero_factura', 'cliente:id,nombre', 'usuario:id,nombre'])
+        $abonos = AbonoVenta::with(['ultimaAnulacion', 'venta:id,numero_factura', 'cliente:id,nombre', 'usuario:id,nombre'])
             ->where('cliente_id', $cliente->id)
             ->orderByDesc('fecha')->orderByDesc('id')
             ->limit(100)
@@ -88,7 +94,7 @@ class CuentasPorCobrarController extends ApiController
     /* ── Historial de abonos (recibos) ────────────────────────────── */
     public function abonos(Request $request): JsonResponse
     {
-        $query = AbonoVenta::with(['venta:id,numero_factura', 'cliente:id,nombre', 'usuario:id,nombre'])
+        $query = AbonoVenta::with(['ultimaAnulacion', 'venta:id,numero_factura', 'cliente:id,nombre', 'usuario:id,nombre'])
             ->where('empresa_id', $request->integer('empresa_id'))
             ->when($request->filled('cliente_id'), fn($q) => $q->where('cliente_id', $request->integer('cliente_id')))
             ->when($request->filled('fecha_desde'), fn($q) => $q->whereDate('fecha', '>=', $request->fecha_desde))
@@ -164,14 +170,7 @@ class CuentasPorCobrarController extends ApiController
     {
         abort_unless($request->user()->tienePermiso($abono->empresa_id, 'finanzas'), 404);
 
-        try {
-            $abono = DB::transaction(fn() => $this->credito->anularAbono($abono, $request->user()->id));
-        } catch (\DomainException $e) {
-            return $this->error($e->getMessage(), 422);
-        }
-
-        $abono->load(['venta', 'cliente', 'usuario']);
-        return $this->success(new AbonoVentaResource($abono), 'Abono anulado.');
+        return $this->anularCon($request, $this->anulaciones, 'abono', $abono, 'Abono anulado.');
     }
 
     /* ── Helpers ──────────────────────────────────────────────────── */

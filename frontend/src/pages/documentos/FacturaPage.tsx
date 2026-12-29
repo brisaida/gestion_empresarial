@@ -11,13 +11,14 @@ import PagoProveedorModal, { type PagoDestino } from '@/components/credito/PagoP
 import { METODO_COMPRA_LABEL } from '@/lib/metodosPago'
 import { formatoNumeroFactura } from '@/lib/printVenta'
 import { formatCurrency, formatDate, cn } from '@/lib/utils'
-import type { Compra, Venta } from '@/types'
+import { EstadoAnulacion } from '@/components/anulaciones/EstadoAnulacion'
+import type { AnulacionMovimiento, Compra, Venta } from '@/types'
 
 const METODO_ABONO: Record<string, string> = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', cheque: 'Cheque' }
 
 /** Línea común de una factura de venta o de compra. */
 interface Linea { id: number; codigo?: string | null; nombre: string; cantidad: number; precio: number; subtotal: number; devuelta: number }
-interface PagoLinea { id: number; fecha: string; monto: number; metodo: string; referencia?: string | null; usuario?: string | null; anulado: boolean }
+interface PagoLinea { id: number; fecha: string; monto: number; metodo: string; referencia?: string | null; usuario?: string | null; anulado: boolean; anulacion?: AnulacionMovimiento | null }
 
 /**
  * Página de una factura de venta (/ventas/:id) o de compra (/compras/:id): líneas, totales,
@@ -85,8 +86,8 @@ function Contenido({ doc, empresaId, onAbonar }: { doc: Venta | Compra; empresaI
     ? (v.detalles ?? []).map(d => ({ id: d.id, codigo: d.codigo, nombre: d.producto ?? d.descripcion ?? '—', cantidad: d.cantidad, precio: d.precio_unitario, subtotal: d.subtotal, devuelta: d.cantidad_devuelta ?? 0 }))
     : (c!.detalles ?? []).map(d => ({ id: d.id, codigo: d.producto?.codigo, nombre: d.producto?.nombre ?? '—', cantidad: d.cantidad, precio: d.costo_unitario, subtotal: d.subtotal, devuelta: d.cantidad_devuelta ?? 0 }))
   const pagos: PagoLinea[] = v
-    ? (v.abonos ?? []).map(a => ({ id: a.id, fecha: a.fecha, monto: a.monto, metodo: METODO_ABONO[a.metodo_pago] ?? a.metodo_pago, referencia: a.referencia, usuario: a.usuario, anulado: a.anulado }))
-    : (c!.pagos ?? []).map(p => ({ id: p.id, fecha: p.fecha, monto: p.monto, metodo: METODO_COMPRA_LABEL[p.metodo_pago] ?? p.metodo_pago, referencia: p.referencia, usuario: p.usuario, anulado: p.anulado }))
+    ? (v.abonos ?? []).map(a => ({ id: a.id, fecha: a.fecha, monto: a.monto, metodo: METODO_ABONO[a.metodo_pago] ?? a.metodo_pago, referencia: a.referencia, usuario: a.usuario, anulado: a.anulado, anulacion: a.anulacion }))
+    : (c!.pagos ?? []).map(p => ({ id: p.id, fecha: p.fecha, monto: p.monto, metodo: METODO_COMPRA_LABEL[p.metodo_pago] ?? p.metodo_pago, referencia: p.referencia, usuario: p.usuario, anulado: p.anulado, anulacion: p.anulacion }))
 
   const credito = doc.condicion === 'credito'
   const pagado  = v ? v.total_abonado ?? 0 : c!.total_pagado ?? 0
@@ -109,6 +110,7 @@ function Contenido({ doc, empresaId, onAbonar }: { doc: Venta | Compra; empresaI
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {credito && <EstadoPagoBadge venta={doc} pendiente={esVenta ? 'Por cobrar' : 'Por pagar'} />}
         {doc.estado === 'cancelada' && <span className="rounded-full bg-red-50 px-2 py-0.5 font-semibold text-red-700">Cancelada</span>}
+        <EstadoAnulacion a={doc.anulacion} anulado={doc.estado === 'cancelada'} corto />
         {v?.vendedor && <span className="text-[#5F6B7A]">Vendedor: {v.vendedor}</span>}
         {c?.requisicion && <span className="text-[#5F6B7A]">Requisición {c.requisicion}</span>}
         {c?.tarjeta && <span className="text-[#5F6B7A]">Tarjeta {c.tarjeta.etiqueta}</span>}
@@ -176,6 +178,7 @@ function Contenido({ doc, empresaId, onAbonar }: { doc: Venta | Compra; empresaI
                     </span>
                     <span className={cn('tabular-nums font-semibold', p.anulado ? 'line-through text-gray-400' : 'text-emerald-700')}>
                       {formatCurrency(p.monto)}{p.anulado && <span className="ml-1 no-underline text-[11px] font-normal text-red-600">anulado</span>}
+                      <EstadoAnulacion a={p.anulacion} anulado={p.anulado} corto />
                     </span>
                   </div>
                 ))}

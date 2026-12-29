@@ -5,6 +5,8 @@ import { sesionCajaApi } from '@/api/recursos'
 import Modal from '@/components/ui/Modal'
 import Button from '@/components/ui/Button'
 import { formatCurrency, getAxiosError } from '@/lib/utils'
+import AnularModal from '@/components/anulaciones/AnularModal'
+import { EstadoAnulacion } from '@/components/anulaciones/EstadoAnulacion'
 import type { MovimientoEfectivoCaja } from '@/types'
 
 const inputCls = 'w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-[var(--cs)] focus:outline-none focus:ring-2 focus:ring-[var(--cp)]/30 focus:border-[var(--cp)] transition-all'
@@ -75,11 +77,12 @@ export default function EfectivoCajaPanel({ empresaId, sesionId, movimientos, ef
                       {' · '}{hora(m.creado)}{m.usuario ? ` · ${m.usuario}` : ''}
                       {m.anulado && m.motivo_anulacion ? ` · Anulado: ${m.motivo_anulacion}` : ''}
                     </p>
+                    <EstadoAnulacion a={m.anulacion} anulado={m.anulado} corto />
                   </div>
                   <span className={`text-sm font-semibold whitespace-nowrap ${sale ? 'text-red-600' : 'text-emerald-600'}`}>
                     {sale ? '−' : '+'} {formatCurrency(m.monto)}
                   </span>
-                  {!m.anulado && (
+                  {!m.anulado && m.anulacion?.estado !== 'pendiente' && (
                     <button onClick={() => setAnulando(m)} title="Anular"
                       className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors">
                       <Ban size={14} />
@@ -104,7 +107,14 @@ export default function EfectivoCajaPanel({ empresaId, sesionId, movimientos, ef
         <MovimientoCajaModal sesionId={sesionId} efectivoEsperado={efectivoEsperado}
           onClose={() => setModal(null)} onDone={listo} />
       )}
-      {anulando && <AnularModal mov={anulando} onClose={() => setAnulando(null)} onDone={listo} />}
+      {anulando?.clase === 'movimiento' && <AnularMovimientoModal mov={anulando} onClose={() => setAnulando(null)} onDone={listo} />}
+      {anulando?.clase === 'gasto' && (
+        <AnularModal key={anulando.id} accion="Anular gasto" pideMotivo
+          titulo={`${anulando.numero} · ${anulando.descripcion} · ${formatCurrency(anulando.monto)}`}
+          onAnular={d => sesionCajaApi.anularGasto(anulando.id, d)}
+          onHecho={() => { qc.invalidateQueries({ queryKey: ['caja-actual'] }); qc.invalidateQueries({ queryKey: ['gastos'] }) }}
+          onClose={() => setAnulando(null)} />
+      )}
     </div>
   )
 }
@@ -284,19 +294,17 @@ function MovimientoCajaModal({ sesionId, efectivoEsperado, onClose, onDone }: {
 }
 
 /* ── Anular con motivo ── */
-function AnularModal({ mov, onClose, onDone }: { mov: MovimientoEfectivoCaja; onClose: () => void; onDone: (msg: string) => void }) {
+function AnularMovimientoModal({ mov, onClose, onDone }: { mov: MovimientoEfectivoCaja; onClose: () => void; onDone: (msg: string) => void }) {
   const [motivo, setMotivo] = useState('')
   const [error, setError]   = useState('')
   const anular = useMutation({
-    mutationFn: () => mov.clase === 'gasto'
-      ? sesionCajaApi.anularGasto(mov.id, motivo.trim())
-      : sesionCajaApi.anularMovimiento(mov.id, motivo.trim()),
-    onSuccess: () => onDone(mov.clase === 'gasto' ? `Gasto ${mov.numero} anulado.` : 'Movimiento anulado.'),
+    mutationFn: () => sesionCajaApi.anularMovimiento(mov.id, motivo.trim()),
+    onSuccess: () => onDone('Movimiento anulado.'),
     onError: (e) => setError(getAxiosError(e)),
   })
 
   return (
-    <Modal open onClose={onClose} title={mov.clase === 'gasto' ? `Anular gasto ${mov.numero}` : 'Anular movimiento de caja'} size="sm">
+    <Modal open onClose={onClose} title="Anular movimiento de caja" size="sm">
       <div className="space-y-3">
         <p className="text-sm text-[var(--cs)]">
           {mov.descripcion} · <b>{formatCurrency(mov.monto)}</b>

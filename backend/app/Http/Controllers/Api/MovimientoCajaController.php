@@ -7,6 +7,7 @@ use App\Models\CategoriaGasto;
 use App\Models\Gasto;
 use App\Models\MovimientoCaja;
 use App\Models\SesionCaja;
+use App\Services\AnulacionService;
 use App\Services\GastoService;
 use App\Services\MovimientoCajaService;
 use Illuminate\Http\JsonResponse;
@@ -17,7 +18,12 @@ use Illuminate\Validation\Rule;
 /** Gastos, retiros y entradas de efectivo desde la pantalla de Caja (permiso ventas o finanzas). */
 class MovimientoCajaController extends ApiController
 {
-    public function __construct(private readonly MovimientoCajaService $caja) {}
+    use Concerns\AnulaConAprobacion;
+
+    public function __construct(
+        private readonly MovimientoCajaService $caja,
+        private readonly AnulacionService $anulaciones,
+    ) {}
 
     public function gasto(Request $request, SesionCaja $sesion): JsonResponse
     {
@@ -78,13 +84,12 @@ class MovimientoCajaController extends ApiController
     public function anularGasto(Request $request, Gasto $gasto): JsonResponse
     {
         $this->verificar($request, $gasto->empresa_id);
-        $motivo = $this->motivo($request);
         try {
-            DB::transaction(fn() => $this->caja->anularGasto($gasto, $motivo, $request->user()->id));
+            $this->caja->validarAnularGasto($gasto);
         } catch (\DomainException $e) {
             return $this->error($e->getMessage(), 422);
         }
-        return $this->success(null, "Gasto {$gasto->numero} anulado.");
+        return $this->anularCon($request, $this->anulaciones, 'gasto', $gasto, "Gasto {$gasto->numero} anulado.", true);
     }
 
     /** Categorías activas para el selector (siembra las iniciales). */

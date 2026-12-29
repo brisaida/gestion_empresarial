@@ -8,6 +8,7 @@ use App\Models\Compra;
 use App\Models\Empresa;
 use App\Models\PagoCompra;
 use App\Models\Proveedor;
+use App\Services\AnulacionService;
 use App\Services\CuentasPorPagarService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,7 +17,12 @@ use Illuminate\Support\Facades\DB;
 
 class CuentasPorPagarController extends ApiController
 {
-    public function __construct(private readonly CuentasPorPagarService $cxp) {}
+    use Concerns\AnulaConAprobacion;
+
+    public function __construct(
+        private readonly CuentasPorPagarService $cxp,
+        private readonly AnulacionService $anulaciones,
+    ) {}
 
     /* ── Resumen por proveedor con antigüedad de saldos ───────────── */
     public function resumen(Request $request): JsonResponse
@@ -64,7 +70,7 @@ class CuentasPorPagarController extends ApiController
             ->orderBy('fecha_vencimiento')->orderBy('id')
             ->get();
 
-        $pagos = PagoCompra::with(['compra:id,numero_factura', 'proveedor:id,nombre', 'usuario:id,nombre'])
+        $pagos = PagoCompra::with(['ultimaAnulacion', 'compra:id,numero_factura', 'proveedor:id,nombre', 'usuario:id,nombre'])
             ->where('proveedor_id', $proveedor->id)
             ->orderByDesc('fecha')->orderByDesc('id')
             ->limit(100)
@@ -88,7 +94,7 @@ class CuentasPorPagarController extends ApiController
     /* ── Historial de pagos ───────────────────────────────────────── */
     public function pagos(Request $request): JsonResponse
     {
-        $data = PagoCompra::with(['compra:id,numero_factura', 'proveedor:id,nombre', 'usuario:id,nombre'])
+        $data = PagoCompra::with(['ultimaAnulacion', 'compra:id,numero_factura', 'proveedor:id,nombre', 'usuario:id,nombre'])
             ->where('empresa_id', $request->integer('empresa_id'))
             ->when($request->filled('proveedor_id'), fn($q) => $q->where('proveedor_id', $request->integer('proveedor_id')))
             ->when($request->filled('fecha_desde'), fn($q) => $q->whereDate('fecha', '>=', $request->fecha_desde))
@@ -161,14 +167,7 @@ class CuentasPorPagarController extends ApiController
     {
         abort_unless($request->user()->tienePermiso($pago->empresa_id, 'finanzas'), 404);
 
-        try {
-            $pago = DB::transaction(fn() => $this->cxp->anularPago($pago, $request->user()->id));
-        } catch (\DomainException $e) {
-            return $this->error($e->getMessage(), 422);
-        }
-
-        $pago->load(['compra', 'proveedor', 'usuario']);
-        return $this->success(new PagoCompraResource($pago), 'Pago anulado.');
+        return $this->anularCon($request, $this->anulaciones, 'pago_proveedor', $pago, 'Pago anulado.');
     }
 
     /* ── Helpers ──────────────────────────────────────────────────── */

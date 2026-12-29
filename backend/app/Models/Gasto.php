@@ -3,11 +3,13 @@
 namespace App\Models;
 
 use App\Models\Concerns\Auditable;
+use App\Models\Concerns\TieneAnulacion;
 use Illuminate\Database\Eloquent\Model;
 
 class Gasto extends Model
 {
     use Auditable;
+    use TieneAnulacion;
     protected $table = 'gastos';
 
     protected $fillable = [

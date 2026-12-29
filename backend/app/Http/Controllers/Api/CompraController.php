@@ -6,6 +6,7 @@ use App\Http\Requests\Inventory\StoreCompraRequest;
 use App\Http\Resources\CompraResource;
 use App\Models\Compra;
 use App\Models\DetalleCompra;
+use App\Services\AnulacionService;
 use App\Services\CuentasPorPagarService;
 use App\Services\InventarioService;
 use Illuminate\Http\JsonResponse;
@@ -15,14 +16,17 @@ use Illuminate\Support\Facades\Http;
 
 class CompraController extends ApiController
 {
+    use Concerns\AnulaConAprobacion;
+
     public function __construct(
         private readonly InventarioService $inventario,
         private readonly CuentasPorPagarService $cxp,
+        private readonly AnulacionService $anulaciones,
     ) {}
 
     public function index(Request $request): JsonResponse
     {
-        $query = Compra::with(['proveedor', 'bodega', 'tarjeta'])
+        $query = Compra::with(['proveedor', 'bodega', 'tarjeta', 'ultimaAnulacion'])
             ->where('empresa_id', $request->integer('empresa_id'));
 
         if ($request->filled('estado')) {
@@ -138,7 +142,7 @@ class CompraController extends ApiController
     {
         abort_unless($request->user()->tienePermiso($compra->empresa_id, 'compras|finanzas'), 404);
         $compra->load([
-            'proveedor', 'bodega', 'canceladaPor', 'pagos.usuario', 'tarjeta', 'requisicion:id,numero_requisicion',
+            'proveedor', 'bodega', 'canceladaPor', 'ultimaAnulacion', 'pagos.usuario', 'pagos.ultimaAnulacion', 'tarjeta', 'requisicion:id,numero_requisicion',
             'detalles' => fn($q) => $q->withSum('devueltos as cantidad_devuelta', 'cantidad'),
             'detalles.producto',
             'devoluciones' => fn($q) => $q->orderBy('id'), 'devoluciones.usuario',
@@ -151,6 +155,8 @@ class CompraController extends ApiController
      */
     public function recibir(Compra $compra, Request $request): JsonResponse
     {
+        abort_unless($request->user()->tienePermiso($compra->empresa_id, 'compras'), 404);
+
         if ($compra->estado !== 'pendiente') {
             return $this->error("La compra ya está en estado '{$compra->estado}'.", 409);
         }
@@ -173,26 +179,12 @@ class CompraController extends ApiController
 
     public function cancelar(Request $request, Compra $compra): JsonResponse
     {
-        $motivo = $request->validate(
-            ['motivo' => ['required', 'string', 'min:3', 'max:500']],
-            ['motivo.required' => 'Escribe el motivo de la cancelación.'],
-        )['motivo'];
+        abort_unless($request->user()->tienePermiso($compra->empresa_id, 'compras'), 404);
 
         if ($compra->estado !== 'pendiente') {
             return $this->error("Solo se pueden cancelar compras pendientes.", 409);
         }
-        if ($compra->pagos()->where('anulado', false)->exists()) {
-            return $this->error('La compra tiene pagos registrados. Anúlalos antes de cancelarla.', 422);
-        }
-        DB::transaction(function () use ($compra, $request, $motivo) {
-            $compra->update([
-                'estado' => 'cancelada', 'saldo_pendiente' => 0,
-                'cancelada_por' => $request->user()->id, 'cancelada_at' => now(), 'motivo_cancelacion' => $motivo,
-            ]);
-            app(\App\Services\TarjetaService::class)->sincronizarCompra($compra, $request->user()->id);
-            app(\App\Services\BancoService::class)->sincronizarCompra($compra, null, $request->user()->id);
-        });
-        return response()->json(['success' => true, 'message' => 'Compra cancelada.', 'data' => new CompraResource($compra)]);
+        return $this->anularCon($request, $this->anulaciones, 'compra', $compra, 'Compra cancelada.', true);
     }
 
     /** Requisiciones de un proveedor pagadas con tarjeta y sin compra (para no cargar dos veces). */

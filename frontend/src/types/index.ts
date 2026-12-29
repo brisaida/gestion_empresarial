@@ -239,6 +239,8 @@ export interface DetalleCompra {
 }
 
 export interface Compra {
+  /** Última solicitud de anulación */
+  anulacion?: AnulacionMovimiento | null
   id: number
   empresa_id: number
   proveedor_id: number
@@ -338,11 +340,14 @@ export interface AnulacionMovimiento {
 /** Documento del que viene un movimiento (se anula desde ahí). */
 export interface DocumentoOrigen { tipo: 'venta' | 'compra' | 'tarjeta' | 'gasto' | 'requisicion'; id: number }
 
+/** Motivo y, si quien anula también aprueba, su PIN. */
+export interface DatosAnular { motivo?: string; pin?: string }
+
 export interface ResultadoAnular { resultado: 'anulado' | 'pendiente' }
 
 export interface SolicitudAnulacion {
   id: number
-  tipo: 'pago_tarjeta' | 'cargo_tarjeta' | 'movimiento_banco'
+  tipo: 'pago_tarjeta' | 'cargo_tarjeta' | 'movimiento_banco' | 'abono' | 'pago_proveedor' | 'gasto' | 'venta' | 'compra'
   descripcion: string
   monto: number
   moneda: Moneda
@@ -533,6 +538,8 @@ export interface NuevaDevolucion {
 export type MetodoPagoCompra = 'efectivo' | 'debito' | 'tarjeta' | 'transferencia' | 'cheque'
 
 export interface PagoCompra {
+  /** Última solicitud de anulación */
+  anulacion?: AnulacionMovimiento | null
   id: number
   compra_id: number
   proveedor_id?: number | null
@@ -686,6 +693,8 @@ export interface Requisicion {
 }
 
 export interface Venta {
+  /** Última solicitud de anulación */
+  anulacion?: AnulacionMovimiento | null
   id: number
   empresa_id: number
   cliente_id?: number
@@ -734,6 +743,8 @@ export type EstadoPago = 'pendiente' | 'vencida' | 'pagada' | 'cancelada'
 export type MetodoAbono = 'efectivo' | 'tarjeta' | 'transferencia' | 'cheque'
 
 export interface AbonoVenta {
+  /** Última solicitud de anulación */
+  anulacion?: AnulacionMovimiento | null
   id: number
   venta_id: number
   cliente_id?: number | null
@@ -998,6 +1009,8 @@ export interface CategoriaGasto {
 }
 
 export interface Gasto {
+  /** Última solicitud de anulación */
+  anulacion?: AnulacionMovimiento | null
   id: number
   numero: string
   fecha: string
@@ -1073,6 +1086,8 @@ export interface ResumenGastos {
 
 /** Gasto de caja, retiro o entrada de efectivo de una sesión. */
 export interface MovimientoEfectivoCaja {
+  /** Última solicitud de anulación */
+  anulacion?: AnulacionMovimiento | null
   clase: 'gasto' | 'movimiento'
   id: number
   tipo: 'entrada' | 'salida'

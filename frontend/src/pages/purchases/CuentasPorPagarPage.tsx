@@ -1,19 +1,19 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Wallet, AlertTriangle, CalendarClock, Banknote, FileText, Ban, Loader2, Truck, Receipt, History, Eye, ArrowLeft } from 'lucide-react'
 import { useAuth } from '@/stores/authStore'
 import { cxpApi, comprasApi } from '@/api/recursos'
 import { Table, Pagination, type Column } from '@/components/ui/Table'
 import Button from '@/components/ui/Button'
-import Modal from '@/components/ui/Modal'
 import SearchBar from '@/components/ui/SearchBar'
 import Badge from '@/components/ui/Badge'
-import { useToast } from '@/components/ui/Toast'
 import PagoProveedorModal, { type PagoDestino } from '@/components/credito/PagoProveedorModal'
 import { METODO_COMPRA_LABEL } from '@/lib/metodosPago'
 import EstadoPagoBadge from '@/components/credito/EstadoPagoBadge'
-import { formatCurrency, formatDate, getAxiosError, cn } from '@/lib/utils'
+import { formatCurrency, formatDate, cn } from '@/lib/utils'
+import AnularModal from '@/components/anulaciones/AnularModal'
+import { EstadoAnulacion } from '@/components/anulaciones/EstadoAnulacion'
 import type { Compra, CuentaProveedor, PagoCompra } from '@/types'
 
 type Tab = 'proveedores' | 'facturas' | 'pagos'
@@ -23,7 +23,6 @@ export default function CuentasPorPagarPage() {
   const { state } = useAuth()
   const empresaId = state.empresaActiva?.id ?? 0
   const qc    = useQueryClient()
-  const toast = useToast()
 
   const [tab, setTab]           = useState<Tab>('proveedores')
   const [search, setSearch]     = useState('')
@@ -68,17 +67,6 @@ export default function CuentasPorPagarPage() {
     enabled:  cuentaId !== null,
   })
 
-  const anular = useMutation({
-    mutationFn: (id: number) => cxpApi.anular(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['cxp'] })
-      qc.invalidateQueries({ queryKey: ['compras'] })
-      qc.invalidateQueries({ queryKey: ['caja-actual'] })
-      toast.success('Pago anulado. El saldo volvió a la factura.')
-      setAnular(null)
-    },
-    onError: (err) => toast.error(getAxiosError(err)),
-  })
 
   const pagarFactura = (c: Compra) => setPago({
     compraId: c.id,
@@ -166,31 +154,25 @@ export default function CuentasPorPagarPage() {
       ),
     },
     { key: 'usuario', header: 'Registró', cell: r => <span className="text-xs text-[#5F6B7A]">{r.usuario ?? '—'}</span> },
-    { key: 'monto', header: 'Monto', align: 'right', cell: r => <span className={r.anulado ? 'line-through text-gray-400' : 'font-bold text-[var(--cs)]'}>{formatCurrency(r.monto)}</span> },
+    { key: 'monto', header: 'Monto', align: 'right', cell: r => <><span className={r.anulado ? 'line-through text-gray-400' : 'font-bold text-[var(--cs)]'}>{formatCurrency(r.monto)}</span><EstadoAnulacion a={r.anulacion} anulado={r.anulado} corto /></> },
     {
       key: 'acciones', header: '', align: 'right', width: '70px',
       cell: r => r.anulado
         ? <Badge variant="red">Anulado</Badge>
-        : <button onClick={() => setAnular(r)} title="Anular pago" className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Ban size={14} /></button>,
+        : r.anulacion?.estado !== 'pendiente' && <button onClick={() => setAnular(r)} title="Anular pago" className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Ban size={14} /></button>,
     },
   ]
 
   const modales = (
     <>
-      <Modal open={!!anularPago} onClose={() => setAnular(null)} title="Anular pago" size="sm">
-        {anularPago && (
-          <>
-            <p className="text-sm text-[#5F6B7A] mb-5">
-              ¿Anular el pago de <strong>{formatCurrency(anularPago.monto)}</strong> a la factura {anularPago.numero_factura ?? `#${anularPago.compra_id}`}?
-              El monto vuelve al saldo que le debes al proveedor{anularPago.desde_caja ? ' y deja de restarse en la caja' : ''}.
-            </p>
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setAnular(null)}>Volver</Button>
-              <Button variant="danger" loading={anular.isPending} onClick={() => anular.mutate(anularPago.id)}>Anular pago</Button>
-            </div>
-          </>
-        )}
-      </Modal>
+      {anularPago && (
+        <AnularModal key={anularPago.id} accion="Anular pago"
+          titulo={`Pago de ${formatCurrency(anularPago.monto)} · factura ${anularPago.numero_factura ?? `#${anularPago.compra_id}`}`}
+          aviso={`El monto vuelve al saldo que le debes al proveedor${anularPago.desde_caja ? ' y deja de restarse en la caja' : ''}.`}
+          onAnular={d => cxpApi.anular(anularPago.id, d)}
+          onHecho={() => { for (const k of ['cxp', 'compras', 'caja-actual', 'cuentas-banco', 'banco-movs', 'tarjetas', 'tarjeta-movs']) qc.invalidateQueries({ queryKey: [k] }) }}
+          onClose={() => setAnular(null)} />
+      )}
 
       <PagoProveedorModal destino={pago} onClose={() => setPago(null)} />
     </>

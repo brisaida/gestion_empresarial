@@ -27,6 +27,15 @@ class SolicitudAnulacion extends Model
         return "Anulación de {$this->descripcion}";
     }
 
+    /** Lo que muestran las listas de documentos y movimientos. */
+    public function resumen(): array
+    {
+        return [
+            'estado' => $this->estado, 'motivo' => $this->motivo, 'solicitante' => $this->solicitante?->nombre,
+            'aprobador' => $this->aprobador?->nombre, 'nota' => $this->nota_resolucion,
+        ];
+    }
+
     public function solicitante()
     {
         return $this->belongsTo(User::class, 'solicitado_por');

@@ -56,6 +56,7 @@ class CompraResource extends JsonResource
                 'lote'            => $d->lote,
                 'fecha_vencimiento' => $d->fecha_vencimiento?->toDateString(),
             ])),
+            'anulacion' => $this->whenLoaded('ultimaAnulacion', fn() => $this->ultimaAnulacion?->resumen()),
             'created_at' => $this->created_at?->toDateTimeString(),
         ];
     }

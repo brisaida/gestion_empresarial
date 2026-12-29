@@ -3,6 +3,14 @@
 Lo que cambió en el sistema, de lo más reciente a lo más antiguo.
 Cada versión se publica en producción al subirla a `main` (Railway despliega solo).
 
+## Publicado el 28 dic (más anulaciones con aprobación)
+
+- **Más anulaciones piden aprobación.** Con **Pedir aprobación para anular** activado (Finanzas → Anulaciones), ahora también la piden: cancelar ventas y compras, y anular abonos de clientes, pagos a proveedores y gastos (también los pagados desde la caja).
+  - Mientras está pendiente, el documento muestra **Anulación pendiente** y nada cambia: ni saldos, ni stock, ni caja, ni bancos.
+  - Quien vende o compra ve en **Anulaciones** sus propias solicitudes y si se aprobaron o rechazaron. Finanzas y quien aprueba ven todas.
+  - Los retiros y entradas de efectivo de la caja se siguen anulando directo mientras la caja está abierta.
+- **Corregido:** al recibir o cancelar una compra, el sistema ahora verifica que el usuario tenga permiso de compras en esa empresa.
+
 ## Publicado el 28 dic (PIN)
 
 - **PIN de autorización en Configuración.** Los usuarios con **acceso total** ven quiénes autorizan documentos o aprueban anulaciones en su empresa, si ya tienen PIN, y pueden asignarlo o cambiarlo confirmando con su propia contraseña. Cada cambio queda en la bitácora (nunca el PIN).

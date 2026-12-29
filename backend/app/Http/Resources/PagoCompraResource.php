@@ -25,6 +25,7 @@ class PagoCompraResource extends JsonResource
             'usuario'        => $this->whenLoaded('usuario', fn() => $this->usuario?->nombre),
             'numero_factura' => $this->whenLoaded('compra', fn() => $this->compra?->numero_factura),
             'proveedor'      => $this->whenLoaded('proveedor', fn() => $this->proveedor?->nombre),
+            'anulacion' => $this->whenLoaded('ultimaAnulacion', fn() => $this->ultimaAnulacion?->resumen()),
             'created_at'     => $this->created_at?->toDateTimeString(),
         ];
     }

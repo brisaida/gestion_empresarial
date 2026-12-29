@@ -15,6 +15,8 @@ import CuentaSelect from '@/components/tarjetas/CuentaSelect'
 import { METODO_COMPRA_LABEL } from '@/lib/metodosPago'
 import { exportarExcel } from '@/lib/exportExcel'
 import { formatCurrency, formatDate, getAxiosError, todayISO, imgUrl, cn } from '@/lib/utils'
+import AnularModal from '@/components/anulaciones/AnularModal'
+import { EstadoAnulacion } from '@/components/anulaciones/EstadoAnulacion'
 import type { Gasto, GastoFijo, MetodoPagoCompra, TipoDocumentoGasto } from '@/types'
 import GastosFijosFranja from './GastosFijos'
 import { mesTexto } from '@/lib/gastos'
@@ -164,6 +166,7 @@ export default function GastosPage() {
       <div>
         <p className={g.anulado ? 'line-through text-gray-400' : 'font-bold text-[var(--cs)]'}>{formatCurrency(g.total)}</p>
         {g.isv > 0 && <p className="text-[11px] text-[#5F6B7A]">ISV {formatCurrency(g.isv)}</p>}
+        <EstadoAnulacion a={g.anulacion} anulado={g.anulado} corto />
       </div>
     ) },
     { key: 'acciones', header: '', align: 'right', width: '120px', cell: g => (
@@ -174,7 +177,7 @@ export default function GastosPage() {
           <>
             <button onClick={() => setForm({ modo: 'editar', gasto: g })} title="Ver / corregir datos" className="p-1.5 rounded text-gray-400 hover:text-[var(--cp)] hover:bg-gray-100"><Pencil size={14} /></button>
             <button onClick={() => setForm({ modo: 'duplicar', base: g })} title="Duplicar (registrar otro igual)" className="p-1.5 rounded text-gray-400 hover:text-[var(--cp)] hover:bg-gray-100"><Copy size={14} /></button>
-            <button onClick={() => setAnular(g)} title="Anular" className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Ban size={14} /></button>
+            {g.anulacion?.estado !== 'pendiente' && <button onClick={() => setAnular(g)} title="Anular" className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Ban size={14} /></button>}
           </>
         )}
       </div>
@@ -295,12 +298,14 @@ export default function GastosPage() {
           }} />
       )}
       {anular && (
-        <AnularGastoModal gasto={anular} onClose={() => setAnular(null)} onDone={(msg) => {
-          qc.invalidateQueries({ queryKey: ['gastos'] })
-          qc.invalidateQueries({ queryKey: ['caja-actual'] })
-          toast.success(msg)
-          setAnular(null)
-        }} />
+        <AnularModal key={anular.id} accion="Anular gasto" pideMotivo
+          titulo={`${anular.numero} · ${anular.descripcion} · ${formatCurrency(anular.total)}`}
+          aviso={anular.metodo_pago === 'tarjeta' ? 'Se anula también el cargo en la tarjeta.'
+            : anular.cuenta_bancaria_id ? 'Se anula también el movimiento en bancos.'
+            : anular.desde_caja ? 'Si la caja de ese turno ya cerró, su cierre no cambia.' : undefined}
+          onAnular={d => gastosApi.anular(anular.id, d)}
+          onHecho={() => { for (const k of ['gastos', 'caja-actual', 'cuentas-banco', 'banco-movs', 'tarjetas', 'tarjeta-movs']) qc.invalidateQueries({ queryKey: [k] }) }}
+          onClose={() => setAnular(null)} />
       )}
       {verCategorias && <CategoriasModal empresaId={empresaId} onClose={() => setVerCategorias(false)} />}
     </div>
@@ -592,38 +597,6 @@ function GastoFormModal({ empresaId, modo, onClose, onSaved }: {
         <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
           <Button loading={guardar.isPending} onClick={enviar}>{editando ? 'Guardar cambios' : 'Registrar gasto'}</Button>
-        </div>
-      </div>
-    </Modal>
-  )
-}
-
-/* ── Anular con motivo ──────────────────────────────────────────── */
-function AnularGastoModal({ gasto, onClose, onDone }: { gasto: Gasto; onClose: () => void; onDone: (msg: string) => void }) {
-  const [motivo, setMotivo] = useState('')
-  const [error, setError]   = useState('')
-  const anular = useMutation({
-    mutationFn: () => gastosApi.anular(gasto.id, motivo.trim()),
-    onSuccess: (r) => onDone(r.data.message),
-    onError: (e) => setError(getAxiosError(e)),
-  })
-  const efecto = gasto.metodo_pago === 'tarjeta' ? 'Se anula también el cargo en la tarjeta.'
-    : gasto.cuenta_bancaria_id ? 'Se anula también el movimiento en bancos.'
-    : gasto.desde_caja ? 'Si la caja de ese turno ya cerró, su cierre no cambia.' : ''
-
-  return (
-    <Modal open onClose={onClose} title={`Anular gasto ${gasto.numero}`} size="sm">
-      <div className="space-y-3">
-        <p className="text-sm text-[var(--cs)]">{gasto.descripcion} · <b>{formatCurrency(gasto.total)}</b></p>
-        {efecto && <p className="text-xs text-[#5F6B7A]">{efecto}</p>}
-        <div>
-          <label className={labelCls}>Motivo *</label>
-          <input value={motivo} autoFocus onChange={e => setMotivo(e.target.value)} placeholder="Registrado dos veces, monto equivocado…" className={inputCls} />
-        </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button variant="danger" loading={anular.isPending} disabled={motivo.trim().length < 3} onClick={() => { setError(''); anular.mutate() }}>Anular</Button>
         </div>
       </div>
     </Modal>

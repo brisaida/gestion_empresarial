@@ -44,6 +44,7 @@ class GastoResource extends JsonResource
             'gasto_fijo_id'      => $this->gasto_fijo_id,
             'periodo'            => $this->periodo,
             'usuario'            => $this->whenLoaded('usuario', fn() => $this->usuario?->nombre),
+            'anulacion' => $this->whenLoaded('ultimaAnulacion', fn() => $this->ultimaAnulacion?->resumen()),
             'created_at'         => $this->created_at?->toDateTimeString(),
         ];
     }

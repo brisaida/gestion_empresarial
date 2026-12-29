@@ -253,4 +253,94 @@ class AnulacionesTest extends TestCase
         $this->actingAs($sa)->putJson("/api/pines/{$this->jefe->id}", ['password' => 'clave-sa'] + $datos)->assertOk();
         $this->putJson("/api/pines/{$sa->id}", ['password' => 'clave-sa'] + $datos)->assertOk();
     }
+
+    public function test_venta_abono_compra_pago_y_gasto_tambien_piden_aprobacion(): void
+    {
+        $this->activar();
+        $vende = $this->usuario('Ventas y compras', ['ventas', 'compras', 'finanzas']);
+        $bodega = DB::table('bodegas')->insertGetId(['empresa_id' => $this->empresaId, 'nombre' => 'Tienda']);
+        $prov = DB::table('proveedores')->insertGetId(['empresa_id' => $this->empresaId, 'nombre' => 'LED', 'activo' => true]);
+        $cli  = DB::table('clientes')->insertGetId(['empresa_id' => $this->empresaId, 'nombre' => 'Ana', 'activo' => true]);
+        $prod = \App\Models\Producto::create(['empresa_id' => $this->empresaId, 'nombre' => 'Panel', 'costo' => 50, 'precio_venta' => 100, 'activo' => true]);
+        \App\Models\Existencia::create(['empresa_id' => $this->empresaId, 'bodega_id' => $bodega, 'producto_id' => $prod->id, 'cantidad' => 100, 'cantidad_reservada' => 0]);
+        $stock = fn() => (float) DB::table('existencias')->where('producto_id', $prod->id)->value('cantidad');
+        $aprobar = fn() => $this->actingAs($this->jefe)->postJson('/api/anulaciones/' . $this->solicitudId() . '/aprobar', ['pin' => '1234'])->assertOk();
+        $pedir = function (string $url) use ($vende) {
+            $this->actingAs($vende)->postJson($url)->assertStatus(422);                                 // siempre con motivo
+            $this->postJson($url, ['motivo' => 'Equivocado'])->assertOk()->assertJsonPath('data.resultado', 'pendiente');
+            $this->postJson($url, ['motivo' => 'Otra vez'])->assertStatus(422);
+        };
+
+        $this->actingAs($vende);
+        $v = $this->postJson('/api/ventas', ['empresa_id' => $this->empresaId, 'bodega_id' => $bodega, 'cliente_id' => $cli, 'condicion' => 'credito', 'fecha_venta' => today()->toDateString(),
+            'detalles' => [['producto_id' => $prod->id, 'cantidad' => 10, 'precio_unitario' => 100]]])->assertCreated()->json('data');
+        $this->postJson("/api/ventas/{$v['id']}/abonos", ['monto' => 200, 'metodo_pago' => 'transferencia'])->assertCreated();
+        $venta = fn() => DB::table('ventas')->find($v['id']);
+        $saldo = (float) $venta()->saldo_pendiente;
+
+        // Abono: el saldo solo vuelve al aprobar
+        $pedir('/api/abonos/' . DB::table('abonos_venta')->max('id') . '/anular');
+        $this->assertEquals($saldo, (float) $venta()->saldo_pendiente);
+        $this->getJson("/api/abonos?empresa_id={$this->empresaId}")->assertJsonPath('data.0.anulacion.estado', 'pendiente');
+        $aprobar();
+        $this->assertEquals($saldo + 200, (float) $venta()->saldo_pendiente);
+
+        // Venta: el stock solo vuelve al aprobar
+        $pedir("/api/ventas/{$v['id']}/cancelar");
+        $this->assertEquals(90, $stock());
+        $this->getJson("/api/ventas?empresa_id={$this->empresaId}")->assertJsonPath('data.0.anulacion.estado', 'pendiente')->assertJsonPath('data.0.estado', 'completada');
+        $aprobar();
+        $this->assertEquals(100, $stock());
+        $this->assertSame('cancelada', $venta()->estado);
+        $this->assertSame('Equivocado', $venta()->motivo_cancelacion);
+
+        // Pago a proveedor y compra
+        $this->actingAs($vende);
+        $c = $this->postJson('/api/compras', ['empresa_id' => $this->empresaId, 'proveedor_id' => $prov, 'bodega_id' => $bodega, 'numero_factura' => 'F-1', 'fecha_compra' => today()->toDateString(), 'condicion' => 'credito',
+            'detalles' => [['producto_id' => $prod->id, 'cantidad' => 10, 'costo_unitario' => 100]]])->assertCreated()->json('data');
+        $this->postJson("/api/compras/{$c['id']}/pagos", ['monto' => 300, 'metodo_pago' => 'transferencia'])->assertCreated();
+        $compra = fn() => DB::table('compras')->find($c['id']);
+        $debe = (float) $compra()->saldo_pendiente;
+        $pedir('/api/pagos-compra/' . DB::table('pagos_compra')->max('id') . '/anular');
+        $this->assertEquals($debe, (float) $compra()->saldo_pendiente);
+        $aprobar();
+        $this->assertEquals($debe + 300, (float) $compra()->saldo_pendiente);
+        $pedir("/api/compras/{$c['id']}/cancelar");
+        $this->assertSame('pendiente', $compra()->estado);
+        $aprobar();
+        $this->assertSame('cancelada', $compra()->estado);
+
+        // Gasto
+        $this->actingAs($vende);
+        $cat = $this->getJson("/api/categorias-gasto?empresa_id={$this->empresaId}")->json('data.0.id');
+        $g = $this->postJson('/api/gastos', ['empresa_id' => $this->empresaId, 'fecha' => today()->toDateString(), 'categoria_gasto_id' => $cat, 'descripcion' => 'Flete',
+            'tipo_documento' => 'sin_documento', 'total' => 100, 'metodo_pago' => 'efectivo'])->assertCreated()->json('data.id');
+        $pedir("/api/gastos/{$g}/anular");
+        $this->assertDatabaseHas('gastos', ['id' => $g, 'anulado' => false]);
+        $aprobar();
+        $this->assertDatabaseHas('gastos', ['id' => $g, 'anulado' => true, 'motivo_anulacion' => 'Equivocado']);
+    }
+
+    public function test_quien_solo_vende_ve_solo_sus_solicitudes(): void
+    {
+        $this->activar();
+        $m = $this->manual($this->cuenta());
+        $this->postJson("/api/movimientos-banco/{$m}/anular", ['motivo' => 'Error'])->assertOk();
+
+        $this->actingAs($this->usuario('Vendedor', ['ventas']));
+        $this->getJson("/api/anulaciones/resumen?empresa_id={$this->empresaId}")->assertOk()->assertJsonPath('data.pendientes', 0);
+        $this->getJson("/api/anulaciones?empresa_id={$this->empresaId}")->assertOk()->assertJsonCount(0, 'data.solicitudes');
+    }
+
+    public function test_no_se_reciben_ni_cancelan_compras_de_otra_empresa(): void
+    {
+        $prov = DB::table('proveedores')->insertGetId(['empresa_id' => $this->empresaId, 'nombre' => 'LED', 'activo' => true]);
+        $bodega = DB::table('bodegas')->insertGetId(['empresa_id' => $this->empresaId, 'nombre' => 'Tienda']);
+        $c = DB::table('compras')->insertGetId(['empresa_id' => $this->empresaId, 'proveedor_id' => $prov, 'bodega_id' => $bodega, 'usuario_id' => $this->contador->id, 'fecha_compra' => today(), 'estado' => 'pendiente']);
+        $otra = DB::table('empresas')->insertGetId(['nombre' => 'Otra', 'nombre_legal' => 'Otra SA']);
+        $this->actingAs($this->usuario('Ajeno', null, $otra));
+        $this->postJson("/api/compras/{$c}/cancelar", ['motivo' => 'Error'])->assertNotFound();
+        $this->postJson("/api/compras/{$c}/recibir")->assertNotFound();
+        $this->assertDatabaseHas('compras', ['id' => $c, 'estado' => 'pendiente']);
+    }
 }

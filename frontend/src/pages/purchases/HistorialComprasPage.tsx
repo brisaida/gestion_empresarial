@@ -8,6 +8,8 @@ import Button from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
 import SearchBar from '@/components/ui/SearchBar'
 import { formatCurrency, formatDate, getAxiosError, cn } from '@/lib/utils'
+import AnularModal from '@/components/anulaciones/AnularModal'
+import { EstadoAnulacion } from '@/components/anulaciones/EstadoAnulacion'
 import type { Compra, EstadoCompra, MetodoPagoCompra } from '@/types'
 import PagoProveedorModal, { type PagoDestino } from '@/components/credito/PagoProveedorModal'
 import { METODO_COMPRA_LABEL } from '@/lib/metodosPago'
@@ -115,13 +117,12 @@ export default function HistorialComprasPage() {
   const [filtro, setFiltro]     = useState<Filtro>('todas')
   const [expanded, setExpanded] = useState<number | null>(null)
   const [recibirId, setRecibirId]   = useState<number | null>(null)
-  const [cancelarId, setCancelarId] = useState<number | null>(null)
+  const [cancelar, setCancelar]     = useState<Compra | null>(null)
   const [actionError, setActionError] = useState('')
   const [condicionFiltro, setCondicionFiltro] = useState<'' | 'contado' | 'credito'>('')
   const [pago, setPago]           = useState<PagoDestino | null>(null)
   const [editCond, setEditCond]   = useState<Compra | null>(null)
   const [devolucion, setDevolucion] = useState<DevolucionDestino | null>(null)
-  const [motivo, setMotivo]       = useState('')
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['compras', empresaId, page, filtro, search, condicionFiltro],
@@ -147,14 +148,6 @@ export default function HistorialComprasPage() {
     onError: err => setActionError(getAxiosError(err)),
   })
 
-  const cancelar = useMutation({
-    mutationFn: (id: number) => comprasApi.cancelar(id, motivo.trim()),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['compras'] })
-      setCancelarId(null); setActionError('')
-    },
-    onError: err => setActionError(getAxiosError(err)),
-  })
 
   const toggleExpand = (id: number) => setExpanded(prev => prev === id ? null : id)
 
@@ -219,6 +212,7 @@ export default function HistorialComprasPage() {
       cell: r => (
         <div className="flex flex-col items-center gap-0.5" title={r.motivo_cancelacion ? `Motivo: ${r.motivo_cancelacion}` : undefined}>
           <EstadoBadge estado={r.estado} />
+          <EstadoAnulacion a={r.anulacion} anulado={r.estado === 'cancelada'} corto />
           {(r.monto_devuelto ?? 0) > 0 && (
             <span className="text-[10px] font-semibold text-purple-700 bg-purple-50 px-1.5 rounded-full">Devolución {formatCurrency(r.monto_devuelto ?? 0)}</span>
           )}
@@ -262,12 +256,12 @@ export default function HistorialComprasPage() {
             title="Recibir mercancía">
             <CheckCircle size={13} /> Recibir
           </button>
-          <button
-            onClick={() => { setCancelarId(r.id); setActionError(''); setMotivo('') }}
+          {r.anulacion?.estado !== 'pendiente' && <button
+            onClick={() => setCancelar(r)}
             className="flex items-center gap-1 px-2 py-1 rounded text-xs font-medium text-red-500 hover:bg-red-50 transition-colors"
             title="Cancelar orden">
             <XCircle size={13} /> Cancelar
-          </button>
+          </button>}
           </>)}
         </div>
       ),
@@ -347,23 +341,15 @@ export default function HistorialComprasPage() {
         </div>
       </Modal>
 
-      {/* Confirmar cancelar */}
-      <Modal open={cancelarId !== null} onClose={() => setCancelarId(null)} title="Cancelar orden de compra" size="sm">
-        <p className="text-sm text-[#5F6B7A] mb-4">
-          ¿Cancelar esta orden? El stock no será afectado ya que no fue recibida.
-        </p>
-        <label className="block text-xs font-semibold text-[#5F6B7A] uppercase tracking-wide mb-1.5">Motivo *</label>
-        <textarea rows={2} value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Pedido duplicado, el proveedor no tenía…"
-          className="w-full mb-4 rounded-lg border border-gray-200 px-3 py-2 text-sm text-[var(--cs)] resize-none focus:outline-none focus:ring-2 focus:ring-[var(--cp)]/30" />
-        {actionError && <p className="mb-4 text-sm text-red-600">{actionError}</p>}
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => setCancelarId(null)}>Volver</Button>
-          <Button variant="danger" loading={cancelar.isPending} disabled={motivo.trim().length < 3}
-            onClick={() => cancelar.mutate(cancelarId!)}>
-            Cancelar orden
-          </Button>
-        </div>
-      </Modal>
+      {/* Cancelar (con aprobación si la empresa la pide) */}
+      {cancelar && (
+        <AnularModal key={cancelar.id} accion="Cancelar orden" pideMotivo
+          titulo={`Compra ${cancelar.numero_factura ?? `#${cancelar.id}`} · ${formatCurrency(cancelar.total)}`}
+          aviso="El stock no cambia, porque la mercancía no se ha recibido."
+          onAnular={d => comprasApi.cancelar(cancelar.id, d)}
+          onHecho={() => { for (const k of ['compras', 'cxp', 'tarjetas', 'cuentas-banco']) qc.invalidateQueries({ queryKey: [k] }) }}
+          onClose={() => setCancelar(null)} />
+      )}
     </div>
   )
 }

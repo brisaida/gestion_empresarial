@@ -56,11 +56,11 @@ class MovimientoCajaService
         $m->update(['anulado' => true, 'anulado_por' => $usuarioId, 'anulado_at' => now(), 'motivo_anulacion' => $motivo]);
     }
 
-    public function anularGasto(Gasto $g, string $motivo, int $usuarioId): void
+    /** Desde la caja solo se anulan sus gastos y con la sesión abierta (la anulación va por AnulacionService). */
+    public function validarAnularGasto(Gasto $g): void
     {
         if (! $g->sesion_caja_id) throw new DomainException('Este gasto no salió de la caja; anúlalo desde Finanzas → Gastos.');
         $this->exigirAbierta($g->sesionCaja);
-        $this->gastos->anular($g, $motivo, $usuarioId);
     }
 
     private function exigirAbierta(SesionCaja $sesion): void

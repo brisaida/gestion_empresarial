@@ -7,6 +7,7 @@ use App\Http\Requests\Finanzas\UpdateGastoRequest;
 use App\Http\Resources\GastoResource;
 use App\Models\CategoriaGasto;
 use App\Models\Gasto;
+use App\Services\AnulacionService;
 use App\Services\GastoService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -16,9 +17,14 @@ use Illuminate\Support\Facades\Storage;
 
 class GastoController extends ApiController
 {
-    private const RELACIONES = ['categoria:id,nombre', 'proveedor:id,nombre', 'usuario:id,nombre', 'anuladoPor:id,nombre', 'cuentaBancaria', 'tarjeta'];
+    private const RELACIONES = ['categoria:id,nombre', 'proveedor:id,nombre', 'usuario:id,nombre', 'anuladoPor:id,nombre', 'cuentaBancaria', 'tarjeta', 'ultimaAnulacion'];
 
-    public function __construct(private readonly GastoService $gastos) {}
+    use Concerns\AnulaConAprobacion;
+
+    public function __construct(
+        private readonly GastoService $gastos,
+        private readonly AnulacionService $anulaciones,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -91,14 +97,7 @@ class GastoController extends ApiController
     public function anular(Request $request, Gasto $gasto): JsonResponse
     {
         $this->verificar($request, $gasto);
-        $datos = $request->validate(['motivo' => ['required', 'string', 'min:3', 'max:255']],
-            ['motivo.required' => 'Escribe por qué se anula el gasto.']);
-        try {
-            DB::transaction(fn() => $this->gastos->anular($gasto, $datos['motivo'], $request->user()->id));
-        } catch (\DomainException $e) {
-            return $this->error($e->getMessage(), 422);
-        }
-        return $this->success(new GastoResource($gasto->fresh()->load(self::RELACIONES)), "Gasto {$gasto->numero} anulado.");
+        return $this->anularCon($request, $this->anulaciones, 'gasto', $gasto, "Gasto {$gasto->numero} anulado.", true);
     }
 
     /** Foto o PDF de la factura o recibo. */

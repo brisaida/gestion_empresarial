@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Wallet, AlertTriangle, CheckCircle2, HandCoins, FileText, Printer, Ban, Loader2, Users, Receipt, History, Eye, ArrowLeft } from 'lucide-react'
 import { useAuth } from '@/stores/authStore'
 import { cxcApi, ventasApi, empresaApi } from '@/api/recursos'
 import { Table, Pagination, type Column } from '@/components/ui/Table'
 import Button from '@/components/ui/Button'
-import Modal from '@/components/ui/Modal'
 import SearchBar from '@/components/ui/SearchBar'
 import Badge from '@/components/ui/Badge'
 import { useToast } from '@/components/ui/Toast'
@@ -14,7 +13,9 @@ import AbonoModal, { type AbonoDestino } from '@/components/credito/AbonoModal'
 import EstadoPagoBadge from '@/components/credito/EstadoPagoBadge'
 import { printEstadoCuenta, printReciboAbono } from '@/lib/printCredito'
 import { formatoNumeroFactura } from '@/lib/printVenta'
-import { formatCurrency, formatDate, getAxiosError, todayISO, cn } from '@/lib/utils'
+import { formatCurrency, formatDate, todayISO, cn } from '@/lib/utils'
+import AnularModal from '@/components/anulaciones/AnularModal'
+import { EstadoAnulacion } from '@/components/anulaciones/EstadoAnulacion'
 import type { AbonoVenta, CuentaCliente, Venta } from '@/types'
 
 type Tab = 'clientes' | 'facturas' | 'abonos'
@@ -72,18 +73,6 @@ export default function CuentasPorCobrarPage() {
     enabled:  cuentaId !== null,
   })
 
-  const anular = useMutation({
-    mutationFn: (id: number) => cxcApi.anular(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['cxc'] })
-      qc.invalidateQueries({ queryKey: ['ventas'] })
-      qc.invalidateQueries({ queryKey: ['caja-actual'] })
-      qc.invalidateQueries({ queryKey: ['clientes-all'] })
-      toast.success('Abono anulado. El saldo volvió a la factura.')
-      setAnular(null)
-    },
-    onError: (err) => toast.error(getAxiosError(err)),
-  })
 
   const empresaDocs = async () => {
     const [emp, logo] = await Promise.all([empresaApi.get(empresaId), empresaApi.logoBase64(empresaId)])
@@ -190,7 +179,7 @@ export default function CuentasPorCobrarPage() {
     { key: 'usuario', header: 'Recibió', cell: r => <span className="text-xs text-[#5F6B7A]">{r.usuario ?? '—'}</span> },
     {
       key: 'monto', header: 'Monto', align: 'right',
-      cell: r => <span className={r.anulado ? 'line-through text-gray-400' : 'font-bold text-emerald-600'}>{formatCurrency(r.monto)}</span>,
+      cell: r => <><span className={r.anulado ? 'line-through text-gray-400' : 'font-bold text-emerald-600'}>{formatCurrency(r.monto)}</span><EstadoAnulacion a={r.anulacion} anulado={r.anulado} corto /></>,
     },
     {
       key: 'acciones', header: '', align: 'right', width: '90px',
@@ -200,7 +189,7 @@ export default function CuentasPorCobrarPage() {
             ? <Badge variant="red">Anulado</Badge>
             : <>
                 <button onClick={() => reimprimir(r)} title="Imprimir recibo" className="p-1.5 rounded text-gray-400 hover:text-[var(--cp)] hover:bg-gray-100"><Printer size={14} /></button>
-                <button onClick={() => setAnular(r)} title="Anular abono" className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Ban size={14} /></button>
+                {r.anulacion?.estado !== 'pendiente' && <button onClick={() => setAnular(r)} title="Anular abono" className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Ban size={14} /></button>}
               </>}
         </div>
       ),
@@ -211,20 +200,14 @@ export default function CuentasPorCobrarPage() {
   const modales = (
     <>
       {/* Anular abono */}
-      <Modal open={!!anularAbono} onClose={() => setAnular(null)} title="Anular abono" size="sm">
-        {anularAbono && (
-          <>
-            <p className="text-sm text-[#5F6B7A] mb-5">
-              ¿Anular el abono de <strong>{formatCurrency(anularAbono.monto)}</strong> a la factura {formatoNumeroFactura(anularAbono.numero_factura)}?
-              El monto vuelve al saldo de la factura{anularAbono.metodo_pago === 'efectivo' ? ' y deja de contar en la caja' : ''}.
-            </p>
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setAnular(null)}>Volver</Button>
-              <Button variant="danger" loading={anular.isPending} onClick={() => anular.mutate(anularAbono.id)}>Anular abono</Button>
-            </div>
-          </>
-        )}
-      </Modal>
+      {anularAbono && (
+        <AnularModal key={anularAbono.id} accion="Anular abono"
+          titulo={`Abono de ${formatCurrency(anularAbono.monto)} · factura ${formatoNumeroFactura(anularAbono.numero_factura)}`}
+          aviso={`El monto vuelve al saldo de la factura${anularAbono.metodo_pago === 'efectivo' ? ' y deja de contar en la caja' : ''}.`}
+          onAnular={d => cxcApi.anular(anularAbono.id, d)}
+          onHecho={() => { for (const k of ['cxc', 'ventas', 'caja-actual', 'clientes-all', 'cuentas-banco', 'banco-movs']) qc.invalidateQueries({ queryKey: [k] }) }}
+          onClose={() => setAnular(null)} />
+      )}
 
       <AbonoModal destino={abono} empresaId={empresaId} onClose={() => setAbono(null)} />
     </>

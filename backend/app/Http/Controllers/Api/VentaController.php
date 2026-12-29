@@ -8,6 +8,7 @@ use App\Http\Resources\VentaResource;
 use App\Models\Producto;
 use App\Models\Venta;
 use App\Models\DetalleVenta;
+use App\Services\AnulacionService;
 use App\Services\CreditoService;
 use App\Services\InventarioService;
 use App\Services\NumeracionFacturaService;
@@ -17,14 +18,17 @@ use Illuminate\Support\Facades\DB;
 
 class VentaController extends ApiController
 {
+    use Concerns\AnulaConAprobacion;
+
     public function __construct(
         private readonly InventarioService $inventario,
         private readonly CreditoService $credito,
+        private readonly AnulacionService $anulaciones,
     ) {}
 
     public function index(Request $request): JsonResponse
     {
-        $query = Venta::with(['cliente', 'bodega'])
+        $query = Venta::with(['cliente', 'bodega', 'ultimaAnulacion'])
             ->where('empresa_id', $request->integer('empresa_id'));
 
         if ($request->filled('search')) {
@@ -168,7 +172,7 @@ class VentaController extends ApiController
     {
         abort_unless($request->user()->tienePermiso($venta->empresa_id, 'ventas|finanzas'), 404);
         $venta->load([
-            'cliente', 'bodega', 'usuario', 'canceladaPor', 'abonos.usuario',
+            'cliente', 'bodega', 'usuario', 'canceladaPor', 'ultimaAnulacion', 'abonos.usuario', 'abonos.ultimaAnulacion',
             'detalles' => fn($q) => $q->withSum('devueltos as cantidad_devuelta', 'cantidad'),
             'detalles.producto.unidadMedida',
             'devoluciones' => fn($q) => $q->orderBy('id'), 'devoluciones.usuario',
@@ -251,32 +255,6 @@ class VentaController extends ApiController
         if ($venta->estado === 'cancelada') {
             return $this->error('La venta ya está cancelada.', 409);
         }
-        $motivo = $request->validate(
-            ['motivo' => ['required', 'string', 'min:3', 'max:500']],
-            ['motivo.required' => 'Escribe el motivo de la cancelación.'],
-        )['motivo'];
-
-        try {
-            DB::transaction(function () use ($venta, $request, $motivo) {
-                $venta = Venta::lockForUpdate()->findOrFail($venta->id);
-                if ($venta->estado === 'cancelada') {
-                    throw new \DomainException('La venta ya está cancelada.');
-                }
-                $this->credito->alCancelarVenta($venta);
-                $venta->estado             = 'cancelada';
-                $venta->cancelada_por      = $request->user()->id;
-                $venta->cancelada_at       = now();
-                $venta->motivo_cancelacion = $motivo;
-                $venta->save();
-
-                // Lo vendido vuelve a la bodega de donde salió
-                $this->inventario->revertirVenta($venta, $request->user()->id);
-                app(\App\Services\BancoService::class)->anularPor('venta_id', $venta->id);
-            });
-            $venta->refresh();
-        } catch (\DomainException $e) {
-            return $this->error($e->getMessage(), 422);
-        }
-        return response()->json(['success' => true, 'message' => 'Venta cancelada. El stock volvió a la bodega.', 'data' => new VentaResource($venta)]);
+        return $this->anularCon($request, $this->anulaciones, 'venta', $venta, 'Venta cancelada. El stock volvió a la bodega.', true);
     }
 }

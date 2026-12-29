@@ -152,9 +152,14 @@ class GastoService
         return $g;
     }
 
-    public function anular(Gasto $g, string $motivo, int $usuarioId): Gasto
+    public function validarAnular(Gasto $g): void
     {
         if ($g->anulado) throw new DomainException('El gasto ya está anulado.');
+    }
+
+    public function anular(Gasto $g, string $motivo, int $usuarioId): Gasto
+    {
+        $this->validarAnular($g);
 
         $g->update(['anulado' => true, 'anulado_por' => $usuarioId, 'anulado_at' => now(), 'motivo_anulacion' => $motivo]);
         $this->bancos->anularPor('gasto_id', $g->id);

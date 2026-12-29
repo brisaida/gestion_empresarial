@@ -65,6 +65,7 @@ class VentaResource extends JsonResource
                 'subtotal'        => (float) $d->subtotal,
                 'cantidad_devuelta' => (float) ($d->cantidad_devuelta ?? 0),
             ])),
+            'anulacion' => $this->whenLoaded('ultimaAnulacion', fn() => $this->ultimaAnulacion?->resumen()),
             'created_at' => $this->created_at?->toDateTimeString(),
         ];
     }

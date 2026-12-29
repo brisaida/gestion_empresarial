@@ -46,7 +46,7 @@ const nav = [
     { to: '/cuentas-por-pagar',      label: 'Cuentas por pagar',   icon: Wallet,          end: true,  permiso: 'finanzas'      },
     { to: '/tarjetas-credito',       label: 'Tarjetas de crédito', icon: CreditCard,      end: true,  permiso: 'finanzas'      },
     { to: '/bancos',                 label: 'Bancos',              icon: Landmark,        end: false, permiso: 'finanzas'      },
-    { to: '/anulaciones',            label: 'Anulaciones',         icon: Ban,             end: true,  permiso: 'finanzas|aprobar_anulaciones' },
+    { to: '/anulaciones',            label: 'Anulaciones',         icon: Ban,             end: true,  permiso: 'ventas|compras|finanzas|aprobar_anulaciones' },
     { to: '/gastos',                 label: 'Gastos',              icon: ReceiptText,     end: true,  permiso: 'finanzas'      },
   ]},
   { group: 'Catálogos', items: [

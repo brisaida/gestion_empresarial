@@ -3,11 +3,13 @@
 namespace App\Models;
 
 use App\Models\Concerns\Auditable;
+use App\Models\Concerns\TieneAnulacion;
 use Illuminate\Database\Eloquent\Model;
 
 class PagoCompra extends Model
 {
     use Auditable;
+    use TieneAnulacion;
 
     public function bitacoraDescripcion(): string
     {

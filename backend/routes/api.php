@@ -216,8 +216,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('categorias-gasto/{categoria}', [GastoController::class, 'guardarCategoria']);
     });
 
-    // Anulaciones de tarjetas y bancos con aprobación (quién aprueba lo decide el permiso del rol)
-    Route::middleware('permiso:finanzas|aprobar_anulaciones')->group(function () {
+    // Anulaciones con aprobación (quién aprueba lo decide el permiso del rol)
+    Route::middleware('permiso:ventas|compras|finanzas|aprobar_anulaciones')->group(function () {
         Route::get('anulaciones',                      [AnulacionController::class, 'index']);
         Route::get('anulaciones/resumen',              [AnulacionController::class, 'resumen']);
         Route::put('anulaciones/configuracion',        [AnulacionController::class, 'configurar']);

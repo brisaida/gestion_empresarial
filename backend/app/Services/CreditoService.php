@@ -121,17 +121,18 @@ class CreditoService
     }
 
     /** @throws DomainException */
+    public function validarAnularAbono(AbonoVenta $abono): void
+    {
+        if ($abono->anulado) throw new DomainException('El abono ya está anulado.');
+        if (Venta::whereKey($abono->venta_id)->value('estado') === 'cancelada') throw new DomainException('La venta está cancelada.');
+    }
+
+    /** @throws DomainException */
     public function anularAbono(AbonoVenta $abono, int $usuarioId): AbonoVenta
     {
         $abono = AbonoVenta::lockForUpdate()->findOrFail($abono->id);
-        if ($abono->anulado) {
-            throw new DomainException('El abono ya está anulado.');
-        }
-
         $venta = Venta::lockForUpdate()->findOrFail($abono->venta_id);
-        if ($venta->estado === 'cancelada') {
-            throw new DomainException('La venta está cancelada.');
-        }
+        $this->validarAnularAbono($abono);
 
         $abono->update(['anulado' => true, 'anulado_por' => $usuarioId, 'anulado_at' => now()]);
         app(BancoService::class)->anularPor('abono_venta_id', $abono->id);
@@ -141,8 +142,8 @@ class CreditoService
         return $abono;
     }
 
-    /** Al cancelar una venta al crédito su saldo deja de contar. No se permite si tiene abonos vigentes. */
-    public function alCancelarVenta(Venta $venta): void
+    /** No se cancela una venta con devoluciones ni, al crédito, con abonos vigentes. */
+    public function validarCancelarVenta(Venta $venta): void
     {
         if ($venta->devoluciones()->exists()) {
             throw new DomainException('La venta tiene devoluciones registradas; no se puede cancelar completa.');
@@ -152,6 +153,12 @@ class CreditoService
         if ($venta->abonos()->where('anulado', false)->exists()) {
             throw new DomainException('La venta tiene abonos registrados. Anula los abonos antes de cancelarla.');
         }
-        $venta->saldo_pendiente = 0;
+    }
+
+    /** Al cancelar una venta al crédito su saldo deja de contar. */
+    public function alCancelarVenta(Venta $venta): void
+    {
+        $this->validarCancelarVenta($venta);
+        if ($venta->esCredito()) $venta->saldo_pendiente = 0;
     }
 }

@@ -15,6 +15,8 @@ import EstadoPagoBadge from '@/components/credito/EstadoPagoBadge'
 import DevolucionModal, { type DevolucionDestino } from '@/components/credito/DevolucionModal'
 import { formatoNumeroFactura } from '@/lib/printVenta'
 import CuentaSelect from '@/components/tarjetas/CuentaSelect'
+import AnularModal from '@/components/anulaciones/AnularModal'
+import { EstadoAnulacion } from '@/components/anulaciones/EstadoAnulacion'
 import type { Venta, EstadoVenta, MetodoPago } from '@/types'
 
 function EstadoBadge({ estado }: { estado: EstadoVenta }) {
@@ -49,14 +51,12 @@ export default function HistorialVentasPage() {
 
   const [page, setPage]               = useState(1)
   const [search, setSearch]           = useState('')
-  const [cancelarId, setCancelarId]   = useState<number | null>(null)
-  const [actionError, setActionError] = useState('')
+  const [cancelar, setCancelar]       = useState<Venta | null>(null)
   const [loadingPdf, setLoadingPdf]   = useState<number | null>(null)
   const [pdfError, setPdfError]       = useState('')
   const [condicion, setCondicion]     = useState<'' | 'contado' | 'credito'>('')
   const [abono, setAbono]             = useState<AbonoDestino | null>(null)
   const [devolucion, setDevolucion]   = useState<DevolucionDestino | null>(null)
-  const [motivo, setMotivo]           = useState('')
   const [cambioPago, setCambioPago]   = useState<Venta | null>(null)
   const [nuevoMetodo, setNuevoMetodo] = useState<MetodoPago>('transferencia')
   const [cuentaId, setCuentaId]       = useState('')
@@ -70,19 +70,9 @@ export default function HistorialVentasPage() {
     placeholderData: p => p,
   })
 
-  const cancelar = useMutation({
-    mutationFn: (id: number) => ventasApi.cancelar(id, motivo.trim()),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['ventas'] })
-      qc.invalidateQueries({ queryKey: ['cxc'] })
-      qc.invalidateQueries({ queryKey: ['existencias'] })
-      qc.invalidateQueries({ queryKey: ['productos'] })
-      qc.invalidateQueries({ queryKey: ['productos-all'] })
-      setCancelarId(null)
-      setActionError('')
-    },
-    onError: (err) => setActionError(getAxiosError(err)),
-  })
+  const refrescarTrasCancelar = () => {
+    for (const k of ['ventas', 'cxc', 'existencias', 'productos', 'productos-all']) qc.invalidateQueries({ queryKey: [k] })
+  }
 
   const abrirCambioPago = (v: Venta) => {
     setCambioPago(v)
@@ -189,6 +179,7 @@ export default function HistorialVentasPage() {
       cell: r => (
         <div className="flex flex-col items-center gap-0.5" title={r.motivo_cancelacion ? `Motivo: ${r.motivo_cancelacion}` : undefined}>
           <EstadoBadge estado={r.estado} />
+          <EstadoAnulacion a={r.anulacion} anulado={r.estado === 'cancelada'} corto />
           {r.estado === 'cancelada' && r.motivo_cancelacion && (
             <span className="text-[10px] text-[#5F6B7A] max-w-[120px] truncate">{r.motivo_cancelacion}</span>
           )}
@@ -243,9 +234,9 @@ export default function HistorialVentasPage() {
           )}
 
           {/* Cancelar (solo sin devoluciones) */}
-          {r.estado === 'completada' && !(r.monto_devuelto ?? 0) && (
+          {r.estado === 'completada' && !(r.monto_devuelto ?? 0) && r.anulacion?.estado !== 'pendiente' && (
             <button
-              onClick={() => { setCancelarId(r.id); setActionError(''); setMotivo('') }}
+              onClick={() => setCancelar(r)}
               className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
               title="Cancelar venta"
             >
@@ -342,24 +333,17 @@ export default function HistorialVentasPage() {
         )}
       </Modal>
 
-      {/* Confirmar cancelar */}
-      <Modal open={cancelarId !== null} onClose={() => setCancelarId(null)} title="Cancelar venta" size="sm">
-        <p className="text-sm text-[#5F6B7A] mb-4">
-          ¿Cancelar esta venta? Los productos vuelven al stock de la bodega de donde salieron.
-        </p>
-        {data?.data.find(v => v.id === cancelarId)?.condicion === 'credito' && (
-          <p className="text-sm text-[#5F6B7A] mb-4">Es una venta al crédito: su saldo deja de contar en cuentas por cobrar. Si tiene abonos, anúlalos primero.</p>
-        )}
-        <p className="text-xs text-[#5F6B7A] mb-3">Si el cliente solo devuelve algunos productos, usa <strong>Devolución</strong> en lugar de cancelar.</p>
-        <label className="block text-xs font-semibold text-[#5F6B7A] uppercase tracking-wide mb-1.5">Motivo *</label>
-        <textarea rows={2} value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Error al facturar, cliente se arrepintió…"
-          className="w-full mb-4 rounded-lg border border-gray-200 px-3 py-2 text-sm text-[var(--cs)] resize-none focus:outline-none focus:ring-2 focus:ring-[var(--cp)]/30" />
-        {actionError && <p className="mb-4 text-sm text-red-600 whitespace-pre-line">{actionError}</p>}
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => setCancelarId(null)}>Volver</Button>
-          <Button variant="danger" loading={cancelar.isPending} disabled={motivo.trim().length < 3} onClick={() => cancelar.mutate(cancelarId!)}>Cancelar venta</Button>
-        </div>
-      </Modal>
+      {/* Cancelar (con aprobación si la empresa la pide) */}
+      {cancelar && (
+        <AnularModal key={cancelar.id} accion="Cancelar venta" pideMotivo
+          titulo={`Venta ${formatoNumeroFactura(cancelar.numero_factura)} · ${formatCurrency(cancelar.total)}`}
+          aviso={<>
+            <p>Los productos vuelven al stock de la bodega de donde salieron.</p>
+            {cancelar.condicion === 'credito' && <p>Es al crédito: su saldo deja de contar en cuentas por cobrar. Si tiene abonos, anúlalos primero.</p>}
+            <p>Si el cliente solo devuelve algunos productos, usa <strong>Devolución</strong>.</p>
+          </>}
+          onAnular={d => ventasApi.cancelar(cancelar.id, d)} onHecho={refrescarTrasCancelar} onClose={() => setCancelar(null)} />
+      )}
     </div>
   )
 }

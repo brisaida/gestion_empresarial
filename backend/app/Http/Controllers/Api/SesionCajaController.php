@@ -155,13 +155,14 @@ class SesionCajaController extends ApiController
     /** Gastos de caja, retiros y entradas de la sesión, del más reciente al más antiguo. */
     public static function movimientosEfectivo(SesionCaja $sesion): array
     {
-        $gastos = Gasto::with(['categoria:id,nombre', 'usuario:id,nombre', 'proveedor:id,nombre'])
+        $gastos = Gasto::with(['ultimaAnulacion', 'categoria:id,nombre', 'usuario:id,nombre', 'proveedor:id,nombre'])
             ->where('sesion_caja_id', $sesion->id)->get()
             ->map(fn($g) => [
                 'clase' => 'gasto', 'id' => $g->id, 'tipo' => 'salida', 'concepto' => 'gasto',
                 'monto' => (float) $g->total, 'numero' => $g->numero, 'categoria' => $g->categoria?->nombre,
                 'descripcion' => $g->descripcion . ($g->pagadoA() ? " · {$g->pagadoA()}" : ''),
                 'anulado' => (bool) $g->anulado, 'motivo_anulacion' => $g->motivo_anulacion,
+                'anulacion' => $g->ultimaAnulacion?->resumen(),
                 'usuario' => $g->usuario?->nombre, 'creado' => $g->created_at?->toDateTimeString(),
             ]);
         $movs = MovimientoCaja::with('usuario:id,nombre')->where('sesion_caja_id', $sesion->id)->get()

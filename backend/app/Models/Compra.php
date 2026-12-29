@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use App\Models\Concerns\Auditable;
+use App\Models\Concerns\TieneAnulacion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class Compra extends Model
 {
     use Auditable;
+    use TieneAnulacion;
     use HasFactory;
 
     protected $fillable = [

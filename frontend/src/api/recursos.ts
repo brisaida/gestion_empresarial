@@ -1,5 +1,5 @@
 import client from './client'
-import type { ResultadoAnular, SolicitudAnulacion, UsuarioPin } from '@/types'
+import type { DatosAnular, ResultadoAnular, SolicitudAnulacion, UsuarioPin } from '@/types'
 import type {
   PaginatedResponse, ApiResponse,
   Categoria, Marca, UnidadMedida, Proveedor, Cliente, Bodega,
@@ -181,7 +181,7 @@ export const comprasApi = {
   get:      (id: number) => get<Compra>(`/compras/${id}`),
   create:   (data: unknown) => create<Compra>('/compras', data),
   recibir:  (id: number) => client.post<ApiResponse<Compra>>(`/compras/${id}/recibir`),
-  cancelar: (id: number, motivo: string) => client.post<ApiResponse<Compra>>(`/compras/${id}/cancelar`, { motivo }),
+  cancelar: (id: number, datos: DatosAnular) => client.post<ApiResponse<ResultadoAnular>>(`/compras/${id}/cancelar`, datos),
   devolver: (id: number, data: NuevaDevolucion) => client.post<ApiResponse<DevolucionCompra>>(`/compras/${id}/devoluciones`, data),
   cambiarCondicion: (id: number, data: { condicion: CondicionVenta; metodo_pago?: MetodoPagoCompra | null; dias_credito?: number | null; tarjeta_credito_id?: number | null; requisicion_id?: number | null; cuenta_bancaria_id?: number | null }) =>
     client.patch<ApiResponse<Compra>>(`/compras/${id}/condicion`, data),
@@ -253,7 +253,7 @@ export const gastosApi = {
   resumen:   (params: Record<string, unknown>) => client.get<ApiResponse<ResumenGastos>>('/gastos/resumen', { params }),
   create:    (data: unknown) => client.post<ApiResponse<Gasto>>('/gastos', data),
   update:    (id: number, data: unknown) => client.put<ApiResponse<Gasto>>(`/gastos/${id}`, data),
-  anular:    (id: number, motivo: string) => client.post<ApiResponse<Gasto>>(`/gastos/${id}/anular`, { motivo }),
+  anular:    (id: number, datos: DatosAnular) => client.post<ApiResponse<ResultadoAnular>>(`/gastos/${id}/anular`, datos),
   adjunto:   (id: number, archivo: File) => {
     const fd = new FormData(); fd.append('archivo', archivo)
     return client.post<ApiResponse<Gasto>>(`/gastos/${id}/adjunto`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
@@ -281,7 +281,7 @@ export const sesionCajaApi = {
     client.post<ApiResponse<unknown>>(`/caja/${sesionId}/gastos`, data),
   movimiento: (sesionId: number, data: { concepto: 'retiro' | 'fondo' | 'otro'; tipo?: 'entrada' | 'salida'; monto: number; descripcion: string }) =>
     client.post<ApiResponse<unknown>>(`/caja/${sesionId}/movimientos`, data),
-  anularGasto:      (gastoId: number, motivo: string) => client.post(`/caja/gastos/${gastoId}/anular`, { motivo }),
+  anularGasto:      (gastoId: number, datos: DatosAnular) => client.post<ApiResponse<ResultadoAnular>>(`/caja/gastos/${gastoId}/anular`, datos),
   anularMovimiento: (id: number, motivo: string) => client.post(`/movimientos-caja/${id}/anular`, { motivo }),
   categoriasGasto:  (empresa_id: number) => client.get<ApiResponse<{ id: number; nombre: string }[]>>('/opciones/categorias-gasto', { params: { empresa_id } }),
 }
@@ -291,7 +291,7 @@ export const ventasApi = {
   list:             (params: Record<string, unknown>) => list<Venta>('/ventas', params),
   get:              (id: number) => get<Venta>(`/ventas/${id}`),
   create:           (data: unknown) => create<Venta>('/ventas', data),
-  cancelar:         (id: number, motivo: string) => client.post<ApiResponse<Venta>>(`/ventas/${id}/cancelar`, { motivo }),
+  cancelar:         (id: number, datos: DatosAnular) => client.post<ApiResponse<ResultadoAnular>>(`/ventas/${id}/cancelar`, datos),
   cambiarMetodoPago: (id: number, data: { metodo_pago: MetodoPago; cuenta_bancaria_id: number | null; motivo: string }) =>
     client.patch<ApiResponse<Venta>>(`/ventas/${id}/metodo-pago`, data),
   devolver:         (id: number, data: NuevaDevolucion) => client.post<ApiResponse<DevolucionVenta>>(`/ventas/${id}/devoluciones`, data),
@@ -309,8 +309,8 @@ export const cxcApi = {
     client.post<ApiResponse<AbonoVenta[]>>(`/cuentas-por-cobrar/clientes/${clienteId}/abonos`, data),
   abonar:       (ventaId: number, data: NuevoAbono) =>
     client.post<ApiResponse<AbonoVenta>>(`/ventas/${ventaId}/abonos`, data),
-  anular:       (abonoId: number) =>
-    client.post<ApiResponse<AbonoVenta>>(`/abonos/${abonoId}/anular`),
+  anular:       (abonoId: number, datos: DatosAnular) =>
+    client.post<ApiResponse<ResultadoAnular>>(`/abonos/${abonoId}/anular`, datos),
   abonos:       (params: Record<string, unknown>) => list<AbonoVenta>('/abonos', params),
 }
 
@@ -324,8 +324,8 @@ export const cxpApi = {
     client.post<ApiResponse<PagoCompra[]>>(`/cuentas-por-pagar/proveedores/${proveedorId}/pagos`, data),
   pagar:          (compraId: number, data: NuevoPagoCompra) =>
     client.post<ApiResponse<PagoCompra>>(`/compras/${compraId}/pagos`, data),
-  anular:         (pagoId: number) =>
-    client.post<ApiResponse<PagoCompra>>(`/pagos-compra/${pagoId}/anular`),
+  anular:         (pagoId: number, datos: DatosAnular) =>
+    client.post<ApiResponse<ResultadoAnular>>(`/pagos-compra/${pagoId}/anular`, datos),
   pagos:          (params: Record<string, unknown>) => list<PagoCompra>('/pagos-compra', params),
 }
 
@@ -340,8 +340,8 @@ export const tarjetasApi = {
   cargosPendientes: (id: number) => client.get<ApiResponse<CargoPendienteTarjeta[]>>(`/tarjetas-credito/${id}/cargos-pendientes`),
   pagar:       (id: number, data: unknown) => client.post<ApiResponse<TarjetaCredito>>(`/tarjetas-credito/${id}/pagos`, data),
   cargo:       (id: number, data: unknown) => client.post<ApiResponse<TarjetaCredito>>(`/tarjetas-credito/${id}/cargos`, data),
-  anularPago:  (pagoId: number, datos: { motivo?: string; pin?: string } = {}) => client.post<ApiResponse<ResultadoAnular>>(`/pagos-tarjeta/${pagoId}/anular`, datos),
-  anularCargo: (cargoId: number, datos: { motivo?: string; pin?: string } = {}) => client.post<ApiResponse<ResultadoAnular>>(`/cargos-tarjeta/${cargoId}/anular`, datos),
+  anularPago:  (pagoId: number, datos: DatosAnular) => client.post<ApiResponse<ResultadoAnular>>(`/pagos-tarjeta/${pagoId}/anular`, datos),
+  anularCargo: (cargoId: number, datos: DatosAnular) => client.post<ApiResponse<ResultadoAnular>>(`/cargos-tarjeta/${cargoId}/anular`, datos),
   requisicionesPendientes: (empresa_id: number, proveedor_id?: number | null) =>
     client.get<ApiResponse<RequisicionConTarjeta[]>>('/requisiciones-con-tarjeta', { params: { empresa_id, proveedor_id: proveedor_id || undefined } }),
 }
@@ -352,7 +352,7 @@ export const pinesApi = {
   guardar: (usuarioId: number, data: { empresa_id: number; password: string; pin: string; pin_confirmation: string }) => client.put(`/pines/${usuarioId}`, data),
 }
 
-// ── Anulaciones con aprobación (tarjetas y bancos) ─────────────────────────
+// ── Anulaciones con aprobación ─────────────────────────
 export const anulacionesApi = {
   resumen:    (empresa_id: number) => client.get<ApiResponse<{ activo: boolean; pendientes: number; tiene_pin: boolean }>>('/anulaciones/resumen', { params: { empresa_id } }),
   list:       (params: Record<string, unknown>) =>
@@ -379,7 +379,7 @@ export const bancosApi = {
   actualizarApartado: (id: number, data: unknown) => client.put<ApiResponse<ApartadoBanco>>(`/apartados-banco/${id}`, data),
   eliminarApartado:   (id: number) => client.delete(`/apartados-banco/${id}`),
   moverApartado:      (id: number, data: { tipo: 'agregar' | 'retirar'; monto: number; nota: string | null }) => client.post<ApiResponse<ApartadoBanco>>(`/apartados-banco/${id}/movimiento`, data),
-  anular:        (movId: number, datos: { motivo?: string; pin?: string } = {}) => client.post<ApiResponse<ResultadoAnular>>(`/movimientos-banco/${movId}/anular`, datos),
+  anular:        (movId: number, datos: DatosAnular) => client.post<ApiResponse<ResultadoAnular>>(`/movimientos-banco/${movId}/anular`, datos),
   conciliar:     (movId: number, conciliado: boolean) => client.post(`/movimientos-banco/${movId}/conciliar`, { conciliado }),
   configuracion: (empresa_id: number) =>
     client.get<ApiResponse<{ defectos: DefectosBanco; categorias: CategoriaBanco[] }>>('/bancos/configuracion', { params: { empresa_id } }),

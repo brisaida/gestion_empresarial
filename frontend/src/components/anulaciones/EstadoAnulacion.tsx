@@ -3,8 +3,19 @@ import { usePermisos } from '@/lib/permisos'
 import type { AnulacionMovimiento, DocumentoOrigen } from '@/types'
 
 /** Debajo de un movimiento: si su anulación está pendiente, fue rechazada o por qué se anuló. */
-export function EstadoAnulacion({ a, anulado }: { a?: AnulacionMovimiento | null; anulado: boolean }) {
+export function EstadoAnulacion({ a, anulado, corto }: { a?: AnulacionMovimiento | null; anulado: boolean; corto?: boolean }) {
   if (!a) return null
+  // En tablas: solo una etiqueta; el detalle queda al pasar el cursor
+  if (corto) {
+    if (anulado || a.estado === 'aprobada') return null
+    const pendiente = a.estado === 'pendiente'
+    return (
+      <Link to="/anulaciones" title={pendiente ? `Motivo: ${a.motivo}${a.solicitante ? ` · la pidió ${a.solicitante}` : ''}` : `${a.aprobador ? `Rechazó ${a.aprobador}: ` : ''}${a.nota ?? ''}`}
+        className={`block text-[10px] font-semibold hover:underline ${pendiente ? 'text-amber-700' : 'text-[#5F6B7A]'}`}>
+        {pendiente ? 'Anulación pendiente' : 'Anulación rechazada'}
+      </Link>
+    )
+  }
   if (a.estado === 'pendiente') {
     return (
       <p className="text-[10px] font-semibold text-amber-700">

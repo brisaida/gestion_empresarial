@@ -11,12 +11,12 @@ use Illuminate\Http\Request;
 trait AnulaConAprobacion
 {
     /** Anula, o deja la solicitud pendiente si la empresa pide aprobación. */
-    private function anularCon(Request $request, AnulacionService $servicio, string $tipo, Model $registro, string $mensaje): JsonResponse
+    private function anularCon(Request $request, AnulacionService $servicio, string $tipo, Model $registro, string $mensaje, bool $pideMotivo = false): JsonResponse
     {
         $d = $request->validate([
-            'motivo' => ['nullable', 'string', 'max:500'],
+            'motivo' => [$pideMotivo ? 'required' : 'nullable', 'string', 'min:3', 'max:255'],
             'pin'    => ['nullable', 'string', 'max:10'],
-        ]);
+        ], ['motivo.required' => 'Escribe el motivo.']);
         try {
             $resultado = $servicio->anular($tipo, $registro, $request->user(), $d['motivo'] ?? null, $d['pin'] ?? null);
         } catch (DomainException $e) {
