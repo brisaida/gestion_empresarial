@@ -96,6 +96,7 @@ export default function App() {
               <Route path="cuentas-por-pagar/proveedores/:proveedorId" element={<Guard perm="finanzas"><CuentasPorPagarPage /></Guard>} />
               <Route path="compras/:id"       element={<Guard perm="compras|finanzas"><FacturaPage key="compra" tipo="compra" /></Guard>} />
               <Route path="tarjetas-credito"  element={<Guard perm="finanzas"><TarjetasCreditoPage /></Guard>} />
+              <Route path="tarjetas-credito/:id/pendientes" element={<Guard perm="finanzas"><TarjetasCreditoPage vista="pendientes" /></Guard>} />
               <Route path="tarjetas-credito/:id" element={<Guard perm="finanzas"><TarjetasCreditoPage /></Guard>} />
               <Route path="bancos"            element={<Guard perm="finanzas"><BancosPage /></Guard>} />
               <Route path="bancos/:id"        element={<Guard perm="finanzas"><BancosPage /></Guard>} />

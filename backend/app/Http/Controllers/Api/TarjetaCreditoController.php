@@ -71,11 +71,7 @@ class TarjetaCreditoController extends ApiController
                 'usuario' => $c->usuario?->nombre, 'creado' => $c->created_at?->toDateTimeString(),
                 'pendiente' => isset($estado[$c->id]) ? $estado[$c->id]['pendiente'] : null,
                 'aplicado'  => isset($estado[$c->id]) ? $estado[$c->id]['aplicado'] : null,
-                'documento' => self::documento([
-                    'compra'      => $c->compra_id ?? $c->pagoCompra?->compra_id ?? $c->devolucionCompra?->compra_id,
-                    'gasto'       => $c->gasto_id,
-                    'requisicion' => $c->requisicion_id,
-                ]),
+                'documento' => self::documentoCargo($c),
             ]);
         $pagos = $tarjeta->pagos()->with(['usuario:id,nombre', 'aplicaciones.cargo:id,descripcion,fecha'])
             ->when($desde, fn($q) => $q->whereDate('fecha', '>=', $desde))
@@ -113,12 +109,23 @@ class TarjetaCreditoController extends ApiController
     {
         $this->verificar($request, $tarjeta);
         $pendientes = collect($this->tarjetas->estadoCargos($tarjeta))->filter(fn($e) => $e['pendiente'] > 0);
-        $cargos = $tarjeta->cargos()->whereIn('id', $pendientes->keys())->orderBy('fecha')->orderBy('id')->get()
+        $cargos = $tarjeta->cargos()->with(['usuario:id,nombre', 'pagoCompra:id,compra_id', 'devolucionCompra:id,compra_id'])->whereIn('id', $pendientes->keys())->orderBy('fecha')->orderBy('id')->get()
             ->map(fn($c) => [
                 'id' => $c->id, 'fecha' => $c->fecha->toDateString(), 'descripcion' => $c->descripcion, 'origen' => $c->origen,
                 'monto' => (float) $c->monto, 'aplicado' => $pendientes[$c->id]['aplicado'], 'pendiente' => $pendientes[$c->id]['pendiente'],
+                'usuario' => $c->usuario?->nombre, 'documento' => self::documentoCargo($c),
             ]);
         return $this->success($cargos->values());
+    }
+
+    /** Documento del que viene el cargo (null si es manual). */
+    private static function documentoCargo(CargoTarjeta $c): ?array
+    {
+        return self::documento([
+            'compra'      => $c->compra_id ?? $c->pagoCompra?->compra_id ?? $c->devolucionCompra?->compra_id,
+            'gasto'       => $c->gasto_id,
+            'requisicion' => $c->requisicion_id,
+        ]);
     }
 
     public function pagar(Request $request, TarjetaCredito $tarjeta): JsonResponse

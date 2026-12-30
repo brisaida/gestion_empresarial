@@ -370,6 +370,8 @@ export interface CargoPendienteTarjeta {
   monto: number
   aplicado: number
   pendiente: number
+  usuario?: string | null
+  documento?: DocumentoOrigen | null
 }
 
 // ── Bancos ───────────────────────────────────────────────────────────────

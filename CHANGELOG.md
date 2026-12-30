@@ -3,6 +3,11 @@
 Lo que cambió en el sistema, de lo más reciente a lo más antiguo.
 Cada versión se publica en producción al subirla a `main` (Railway despliega solo).
 
+## Publicado el 29 dic
+
+- **Lo pendiente de cada tarjeta, en su propia pantalla.** En Tarjetas de crédito, el botón **Pendiente** muestra solo los cargos que faltan por pagar al banco: cuánto era, cuánto se ha abonado y cuánto falta.
+  - Desde ahí se abona a un cargo, o se marcan varios y se pagan juntos.
+
 ## Publicado el 28 dic (más anulaciones con aprobación)
 
 - **Más anulaciones piden aprobación.** Con **Pedir aprobación para anular** activado (Finanzas → Anulaciones), ahora también la piden: cancelar ventas y compras, y anular abonos de clientes, pagos a proveedores y gastos (también los pagados desde la caja).

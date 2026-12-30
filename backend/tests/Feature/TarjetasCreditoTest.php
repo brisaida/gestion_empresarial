@@ -167,6 +167,8 @@ class TarjetasCreditoTest extends TestCase
         $cargo('Pasajes', 2000, '2026-11-10');
         $ids = collect($this->getJson("/api/tarjetas-credito/{$t}/cargos-pendientes")->json('data'))->pluck('id', 'descripcion');
         $this->assertCount(3, $ids);
+        $this->getJson("/api/tarjetas-credito/{$t}/cargos-pendientes")->assertJsonPath('data.0.descripcion', 'Gasolina') // lo más antiguo primero
+            ->assertJsonPath('data.0.documento', null)->assertJsonStructure(['data' => [['usuario', 'monto', 'aplicado', 'pendiente']]]);
 
         // Pago de 2,000 aplicado a Pasajes: queda pagado aunque Gasolina y Hosting son más viejos
         $this->postJson("/api/tarjetas-credito/{$t}/pagos", [
